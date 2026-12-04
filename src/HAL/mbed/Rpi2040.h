@@ -35,7 +35,11 @@
 // Non-volatile storage ----------------------------------------------------------------------------
 #if NV_DRIVER == NV_DEFAULT
   #undef NV_DRIVER
-  #define NV_DRIVER NV_AT24C32
+  #if !defined(__MBED__)
+    #define NV_DRIVER NV_PICO
+  #else
+    #define NV_DRIVER NV_AT24C32
+  #endif
 #endif
 
 //--------------------------------------------------------------------------------------------------
@@ -45,14 +49,11 @@
 //--------------------------------------------------------------------------------------------------
 // General purpose initialize for HAL
 
-#define HAL_INIT() { \
-}
-
 // MCU reset
 #define HAL_RESET() (*((volatile uint32_t*)(PPB_BASE + 0x0ED0C))) = 0x5FA0004;
 
 //---------------------------------------------------------------------------------------------------
 // Misc. includes to support this processor's operation
-
-// stand-in for delayNanoseconds()
-#define delayNanoseconds(ns) delayMicroseconds(ceilf(ns/1000.0F))
+#if !defined(__MBED__)
+  #include "PicoGpio.h"
+#endif
