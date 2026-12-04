@@ -23,6 +23,9 @@
 #elif PINMAP == OCS_ESP2
   #define PINMAP_STR "OCS_ESP2 board pinmap for ESP32-S2 DevKitM-1"
   #include "Pins.OCSES2.h"
+#elif PINMAP == W5500_EVB_PICO
+  #define PINMAP_STR "W5500-EVB-Pico board pinmap"
+  #include "Pins.W5500EvbPico.h"
 #else
   #define PINMAP_STR "Unknown"
 #endif

@@ -23,7 +23,7 @@ bool Weather::command(char reply[], char command[], char parameter[], bool *supr
       *numericReply = false;
     } else
 
-    //  :G1N#  Get outside temperaturer Sensor name
+    //  :G1N#  Get outside temperature sensor name
     //         Returns: s#
     if (command[1] == '1' && parameter[0] == 'N' && parameter[1] == 0) {
       sprintf(reply, "%s", weatherSensor.temperatureName());
@@ -44,23 +44,22 @@ bool Weather::command(char reply[], char command[], char parameter[], bool *supr
       *numericReply = false;
     } else
 
-    //  :G3#  Get differential sky temperature
+    //  :G3#  Get averaged differential sky temperature
     //         Returns: nnn.n#
-    //         where <= 21 is cloudy
+    //         Cloud classification uses the configured weather thresholds.
     if (command[1] == '3' && parameter[0] == 0) {
       sprintF(reply, "%3.1f", weather.getAvgSkyDiffTemp());
       *numericReply = false;
     } else
   
-    //  :Gb#  Get absolute barometric pressure as Float
-    //         Returns: n.nnn#
-    //         where n ranges from about 980.0 to 1050.0 (mbar, sea-level compensated)
+    //  :Gb#  Get absolute barometric pressure in mbar (not sea-level compensated)
+    //         Returns: n.n#
     if (command[1] == 'b' && parameter[0] == 0) {
       sprintF(reply, "%1.1f", weatherSensor.pressure());
       *numericReply = false;
     } else
 
-    //  :GbN#  Get absolute barometric pressure Sersor name
+    //  :GbN#  Get absolute barometric pressure sensor name
     //         Returns: s#
     if (command[1] == 'b' && parameter[0] == 'N' && parameter[1] == 0) {
       sprintf(reply, "%s", weatherSensor.pressureName());
@@ -83,7 +82,7 @@ bool Weather::command(char reply[], char command[], char parameter[], bool *supr
       *numericReply = false;
     } else
 
-    //  :GhN#  Get relative humidity Sersor name
+    //  :GhN#  Get relative humidity sensor name
     //         Returns: s#
     if (command[1] == 'h' && parameter[0] == 'N' && parameter[1] == 0) {
       sprintf(reply, "%s", weatherSensor.humidityName());
@@ -97,7 +96,7 @@ bool Weather::command(char reply[], char command[], char parameter[], bool *supr
       *numericReply = false;
     } else
   
-    //  :GQN#  Get sky quality Sersor name
+    //  :GQN#  Get sky quality sensor name
     //         Returns: s#
     if (command[1] == 'Q' && parameter[0] == 'N' && parameter[1] == 0) {
       sprintf(reply, "%s", weatherSensor.skyQualityName());
@@ -112,7 +111,7 @@ bool Weather::command(char reply[], char command[], char parameter[], bool *supr
       *numericReply = false;
     } else
   
-    //  :GRN#  Get rain Sersor name
+    //  :GRN#  Get rain sensor name
     //         Returns: s#
     if (command[1] == 'R' && parameter[0] == 'N' && parameter[1] == 0) {
       sprintf(reply, "%s", weatherSensor.rainSenseName());
@@ -121,29 +120,29 @@ bool Weather::command(char reply[], char command[], char parameter[], bool *supr
   
     //  :GS#  Get averaged sky differential temperature
     //         Returns: nnn.n#
-    //         where <=21 is cloudy
+    //         Cloud classification uses the configured weather thresholds.
     if ((command[1] == 'S') && (parameter[0] == 0)) {
       sprintF(reply, "%3.1f", weather.getAvgSkyDiffTemp());
       *numericReply = false;
     } else
   
     //  :GW#  Get wind status
-    //         Returns: OK#, HIGH#
+    //         Returns: OK#, HIGH#, or platform NaN text followed by # if invalid
     if (command[1] == 'W' && parameter[0] == 0) {
-      if (isnan(weatherSensor.windspeed())) strcpy(reply, "NAN"); else
+      if (isnan(weatherSensor.windspeed())) sprintF(reply, "%1.0f", weatherSensor.windspeed()); else
       if (weatherSensor.windspeed() > WEATHER_WIND_SPD_THRESHOLD) strcpy(reply, "HIGH"); else strcpy(reply, "OK");
       *numericReply = false;
     } else
 
     //  :Gw#  Get wind speed
-    //         Returns: n# kph, Invalid# or N/A#
+    //         Returns: rounded wind speed in kph or platform NaN text, followed by #
     //
     if (command[1] == 'w' && parameter[0] == 0) {
       sprintF(reply, "%1.0f", weatherSensor.windspeed());
       *numericReply = false;
     } else
 
-    //  :GwN#  Get wind Sersor name
+    //  :GwN#  Get wind sensor name
     //         Returns: s#
     if (command[1] == 'w' && parameter[0] == 'N' && parameter[1] == 0) {
       sprintf(reply, "%s", weatherSensor.windspeedName());

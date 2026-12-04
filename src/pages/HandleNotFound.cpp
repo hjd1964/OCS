@@ -3,7 +3,7 @@
 
 #include "../Common.h"
 
-#if WEB_SERVER == ON
+#if WEB_SERVER_DEFAULT_INSTANCE == ON
 
 #include "../lib/ethernet/webServer/WebServer.h"
 #include "../lib/wifi/webServer/WebServer.h"
@@ -22,19 +22,19 @@ void handleNotFound() {
       #else
         statusCode = 200;
       #endif
-      strcpy(contentType, "application/javascript");
+      sstrcpy(contentType, "application/javascript");
     } else
     if (www.uri().endsWith(".txt")) {
       statusCode = 200;
-      strcpy(contentType, "text/plain");
+      sstrcpy(contentType, "text/plain");
     } else
     if (www.uri().endsWith(".htm") || www.uri().endsWith(".html")) {
       statusCode = 200;
-      strcpy(contentType, "text/html");
+      sstrcpy(contentType, "text/html");
     }
 
     if (statusCode) {
-      File dataFile = FS.open(www.uri().c_str(), FILE_READ);
+      File dataFile = FileSystem.open(www.uri().c_str(), FILE_READ);
       if (dataFile) {
         char temp[260];
         long n;
@@ -52,9 +52,11 @@ void handleNotFound() {
           n = dataFile.available();
           if (n > 256) n = 256;
           if (n > 0) {
-            dataFile.read((unsigned char*)temp, n);
-            temp[n] = 0;
-            www.sendContent(temp);
+            n = dataFile.read((unsigned char*)temp, n);
+            if (n > 0) {
+              temp[n] = 0;
+              www.sendContent(temp);
+            }
           }
           Y;
         } while (n > 0);

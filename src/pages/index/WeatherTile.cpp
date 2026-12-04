@@ -82,7 +82,7 @@
     #endif
 
     #if WEATHER_CLOUD_CVR == ON
-      strcpy(temp1, weather.cloudCoverDescription());
+      sstrcpy(temp1, weather.cloudCoverDescription());
       sprintf_P(temp, htmlInnerWeatherCloud, temp1);
       www.sendContent(temp);
     #endif
@@ -130,7 +130,7 @@
     #endif
 
     #if WEATHER_CLOUD_CVR == ON
-      strcpy(temp, weather.cloudCoverDescription());
+      sstrcpy(temp, weather.cloudCoverDescription());
       www.sendContent("wea_cloud|"); www.sendContent(temp); www.sendContent("\n");
     #endif
   }

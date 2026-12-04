@@ -5,6 +5,7 @@
 #include "Observatory.h"
 
 #include "../lib/tasks/OnTask.h"
+#include "../lib/gpioEx/GpioEx.h"
 #include "../lib/watchdog/Watchdog.h"
 #include "../lib/nv/Nv.h"
 #include "../lib/sense/Sense.h"
@@ -43,53 +44,104 @@ time_t startupTime = 0;
 unsigned long msFiveMinuteCounter;
 bool xBusy = false;
 InitError initError = {false, false, false, false, false};
-bool validKey = true;
 
 void observatoryWrapper() { observatory.poll(); }
 
+#if TIME_LOCATION_SOURCE == GPS
+  void gpsCheckWrapper() { observatory.gpsCheck(); }
+
+  void Observatory::gpsCheck() {
+    if (!gpsActive) {
+      if ((long)(millis() - updateTimeoutTime) < 0) return;
+      gpsActive = tls->init();
+      initError.tls = !gpsActive;
+      updateTimeoutTime = millis() + (gpsActive ? GPS_TIMEOUT_MINUTES*60000UL : 24UL*60UL*60UL*1000UL);
+      if (!gpsActive) return;
+    }
+
+    if (tls->isReady()) {
+      JulianDate jd;
+      // Getting the final fix also releases the receiver's serial port.
+      if (tls->get(jd)) {
+        if (startupTime == 0) startupTime = now();
+        initError.tls = false;
+        VLF("MSG: Observatory, GPS time synchronized");
+        gpsActive = false;
+        updateTimeoutTime = millis() + 24UL*60UL*60UL*1000UL;
+        return;
+      }
+    }
+    #if GPS_TIMEOUT_MINUTES > 0
+      if ((long)(millis() - updateTimeoutTime) > 0) {
+        DLF("WRN: Observatory, GPS acquisition timed out");
+        tasks.setDurationComplete(tasks.getHandleByName("gpsPoll"));
+        initError.tls = true;
+        gpsActive = false;
+        updateTimeoutTime = millis() + 24UL*60UL*60UL*1000UL;
+      }
+    #endif
+  }
+#endif
+
 void Observatory::init(const char *fwName, int fwMajor, int fwMinor, const char *fwPatch, int fwConfig) {
-  strcpy(firmware.name, fwName);
+  sstrcpy(firmware.name, fwName);
   firmware.version.major = fwMajor;
   firmware.version.minor = fwMinor;
-  strcpy(firmware.version.patch, fwPatch);
+  sstrcpy(firmware.version.patch, fwPatch);
   firmware.version.config = fwConfig;
 
-  // get nv ready
-  if (!nv.isKeyValid(INIT_NV_KEY)) {
-    VF("MSG: NV, invalid key wipe "); V(nv.size); VLF(" bytes");
-    if (nv.verify()) { VLF("MSG: NV, ready for reset to defaults"); }
-  } else { VLF("MSG: NV, correct key found"); }
+  // initialize NV settings
+  bool success = nv().init();
+  NvVolume& nvVolume = nv().volume();
+  NvVolume::Status mountStatus = NvVolume::Status::NotReady;
+  if (success) mountStatus = nvVolume.mount("OCS", NV_VOLUME_SIGNATURE);
+
+  bool resetSettings = mountStatus == NvVolume::Status::Unformatted;
+  #if NV_WIPE == ON
+    if (mountStatus == NvVolume::Status::Ok) resetSettings = true;
+  #endif
+
+  // Reset the legacy layout on upgrade. An I/O error must not cause a format.
+  if (success && resetSettings) {
+    VLF("MSG: Nv, resetting OCS saved settings to defaults");
+    if (nvVolume.byteCount() >= 96u) {
+      const uint32_t available = nvVolume.byteCount() - 32u;
+      // KV16 has a size limit; KV32 also requires 32-byte alignment.
+      const uint32_t kvBytes = (available < 4096u ? available : 4096u) & ~31u;
+      success = nvVolume.formatBegin("OCS", NV_VOLUME_SIGNATURE) == NvVolume::Status::Ok;
+      success = success && nvVolume.formatAddPartition("KV", kvBytes);
+      // The final partition extends to the device end, so reserve any remainder.
+      if (available > kvBytes) success = success && nvVolume.formatAddPartition("RESERVED", 0);
+      success = success && (nvVolume.formatCommit() == NvVolume::Status::Ok);
+      success = success && (nvVolume.mount("OCS", NV_VOLUME_SIGNATURE) == NvVolume::Status::Ok);
+    } else success = false;
+  } else success = success && (mountStatus == NvVolume::Status::Ok);
+
+  // Bind the global KV store before any subsystem reads its settings.
+  success = success && (nv().kv().init(nvVolume, "KV") == KvPartition::Status::Ok);
+  initError.nv = !success;
+  if (success) { VLF("MSG: Nv, OCS settings partition ready"); }
+  else { DLF("ERR: Nv, OCS settings initialization failed!"); }
+  nv().kv().resetInitErrorFlag();
 
   // disable SPI devices at start up
   if (SDCARD_CS_PIN != OFF) {
-    pinMode(SDCARD_CS_PIN, OUTPUT);
-    digitalWrite(SDCARD_CS_PIN, HIGH);
+    pinModeEx2(SDCARD_CS_PIN, OUTPUT, HIGH);
   }
 
   if (ETHERNET_CS_PIN != OFF) {
-    pinMode(ETHERNET_CS_PIN, OUTPUT);
-    digitalWrite(ETHERNET_CS_PIN, HIGH);
+    pinModeEx2(ETHERNET_CS_PIN, OUTPUT, HIGH);
   }
 
   if (AUX_CS_PIN != OFF) {
-    pinMode(AUX_CS_PIN, OUTPUT);
-    digitalWrite(AUX_CS_PIN, HIGH);
+    pinModeEx2(AUX_CS_PIN, OUTPUT, HIGH);
   }
 
   #if GPIO_DEVICE != OFF
     if (!gpio.init()) { DLF("ERR: GpioEx, initalize failed!"); }
   #endif
 
-  // init is done, write the NV key if necessary
-  if (!nv.hasValidKey()) {
-    nv.writeKey((uint32_t)INIT_NV_KEY);
-    nv.wait();
-    if (!nv.isKeyValid(INIT_NV_KEY)) { DLF("ERR: NV, failed to read back key!"); } else { VLF("MSG: NV, reset complete"); }
-  }
-
-  // senses are added in order and "forced" so all are present even if
-  // the pin is OFF; this means the sense handle is the sense number
-  // (a sense with its pin OFF is never on)
+  // Preserve all eight observatory channel numbers, including disabled inputs.
   sense.add(SENSE1_PIN, SENSE1_INIT, SENSE1_ON_STATE, true);
   sense.add(SENSE2_PIN, SENSE2_INIT, SENSE2_ON_STATE, true);
   sense.add(SENSE3_PIN, SENSE3_INIT, SENSE3_ON_STATE, true);
@@ -103,22 +155,46 @@ void Observatory::init(const char *fwName, int fwMajor, int fwMinor, const char 
 
   // Restore relay state
   #if POWER_DEVICE1_RELAY != OFF && POWER_DEVICE1_MEMORY != OFF
-    if (nv.readC(NV_POWER_DEVICE1)) relay.on(POWER_DEVICE1_RELAY);
+    {
+      uint8_t state = 0;
+      if (!nv().kv().getOrInit("POWER_DEVICE1", state)) { initError.nv = true; DLF("WRN: Nv, init failed for POWER_DEVICE1"); }
+      if (state == 1) relay.on(POWER_DEVICE1_RELAY); else relay.off(POWER_DEVICE1_RELAY);
+    }
   #endif
   #if POWER_DEVICE2_RELAY != OFF && POWER_DEVICE2_MEMORY != OFF
-    if (nv.readC(NV_POWER_DEVICE2)) relay.on(POWER_DEVICE2_RELAY);
+    {
+      uint8_t state = 0;
+      if (!nv().kv().getOrInit("POWER_DEVICE2", state)) { initError.nv = true; DLF("WRN: Nv, init failed for POWER_DEVICE2"); }
+      if (state == 1) relay.on(POWER_DEVICE2_RELAY); else relay.off(POWER_DEVICE2_RELAY);
+    }
   #endif
   #if POWER_DEVICE3_RELAY != OFF && POWER_DEVICE3_MEMORY != OFF
-    if (nv.readC(NV_POWER_DEVICE3)) relay.on(POWER_DEVICE3_RELAY);
+    {
+      uint8_t state = 0;
+      if (!nv().kv().getOrInit("POWER_DEVICE3", state)) { initError.nv = true; DLF("WRN: Nv, init failed for POWER_DEVICE3"); }
+      if (state == 1) relay.on(POWER_DEVICE3_RELAY); else relay.off(POWER_DEVICE3_RELAY);
+    }
   #endif
   #if POWER_DEVICE4_RELAY != OFF && POWER_DEVICE4_MEMORY != OFF
-    if (nv.readC(NV_POWER_DEVICE4)) relay.on(POWER_DEVICE4_RELAY);
+    {
+      uint8_t state = 0;
+      if (!nv().kv().getOrInit("POWER_DEVICE4", state)) { initError.nv = true; DLF("WRN: Nv, init failed for POWER_DEVICE4"); }
+      if (state == 1) relay.on(POWER_DEVICE4_RELAY); else relay.off(POWER_DEVICE4_RELAY);
+    }
   #endif
   #if POWER_DEVICE5_RELAY != OFF && POWER_DEVICE5_MEMORY != OFF
-    if (nv.readC(NV_POWER_DEVICE5)) relay.on(POWER_DEVICE5_RELAY);
+    {
+      uint8_t state = 0;
+      if (!nv().kv().getOrInit("POWER_DEVICE5", state)) { initError.nv = true; DLF("WRN: Nv, init failed for POWER_DEVICE5"); }
+      if (state == 1) relay.on(POWER_DEVICE5_RELAY); else relay.off(POWER_DEVICE5_RELAY);
+    }
   #endif
   #if POWER_DEVICE6_RELAY != OFF && POWER_DEVICE6_MEMORY != OFF
-    if (nv.readC(NV_POWER_DEVICE6)) relay.on(POWER_DEVICE6_RELAY);
+    {
+      uint8_t state = 0;
+      if (!nv().kv().getOrInit("POWER_DEVICE6", state)) { initError.nv = true; DLF("WRN: Nv, init failed for POWER_DEVICE6"); }
+      if (state == 1) relay.on(POWER_DEVICE6_RELAY); else relay.off(POWER_DEVICE6_RELAY);
+    }
   #endif
 
   #ifdef LIGHT_PRESENT
@@ -129,7 +205,7 @@ void Observatory::init(const char *fwName, int fwMajor, int fwMinor, const char 
     roof.init();
   #endif
 
-  #if defined(WEATHER_PRESENT) || STAT_MAINS_SENSE != OFF || defined(ROOF_PRESENT)
+  #if defined(WEATHER_PRESENT) || defined(ROOF_PRESENT) || STAT_MAINS_SENSE != OFF
     safety.init();
   #endif
 
@@ -159,7 +235,7 @@ void Observatory::init(const char *fwName, int fwMajor, int fwMinor, const char 
   // WEB_HANDLER_COUNT_MAX  16 (changed to 200 for ASCOM Alpaca)
   // PARAMETER_COUNT_MAX    8
 
-  #if WWW_SERVER == ON
+  #if WEB_SERVER_DEFAULT_INSTANCE == ON
     www.on("/index.htm", indexPage);
     www.on("/index-ajax-get.txt", indexAjaxGet);
     www.on("/index.txt", indexAjax);
@@ -183,8 +259,10 @@ void Observatory::init(const char *fwName, int fwMajor, int fwMinor, const char 
 
   #if ASCOM_ALPACA_SERVER == ON
     apc.on("/setup", alpacaSetup);
-    #if defined(WEATHER_PRESENT)
+    #if defined(WEATHER_PRESENT) || STAT_MAINS_SENSE != OFF
       apc.on("/setup/v1/safetymonitor/" ALPACA_DEVICE_NUMBER "/setup", alpacaSetupSafetyMonitor);
+    #endif
+    #if defined(WEATHER_PRESENT)
       apc.on("/setup/v1/observingconditions/" ALPACA_DEVICE_NUMBER "/setup", alpacaSetupObservingConditions);
     #endif
     #if defined(LIGHT_PRESENT) || defined(POWER_PRESENT)
@@ -198,7 +276,7 @@ void Observatory::init(const char *fwName, int fwMajor, int fwMinor, const char 
     apc.on("/management/v1/description", alpacaManagementDescription);
     apc.on("/management/v1/configureddevices", alpacaManagementConfiguredDevices);
 
-    #if defined(WEATHER_PRESENT)
+    #if defined(WEATHER_PRESENT) || STAT_MAINS_SENSE != OFF
       apc.on("/api/v1/safetymonitor/" ALPACA_DEVICE_NUMBER "/action", alpacaDefaultAction);
       apc.on("/api/v1/safetymonitor/" ALPACA_DEVICE_NUMBER "/commandblind", alpacaMethodNotImplemented);
       apc.on("/api/v1/safetymonitor/" ALPACA_DEVICE_NUMBER "/commandbool", alpacaMethodNotImplemented);
@@ -207,11 +285,13 @@ void Observatory::init(const char *fwName, int fwMajor, int fwMinor, const char 
       apc.on("/api/v1/safetymonitor/" ALPACA_DEVICE_NUMBER "/description", alpacaDescription);
       apc.on("/api/v1/safetymonitor/" ALPACA_DEVICE_NUMBER "/driverinfo", alpacaDriverInfo);
       apc.on("/api/v1/safetymonitor/" ALPACA_DEVICE_NUMBER "/driverversion", alpacaDriverVersion);
-      apc.on("/api/v1/safetymonitor/" ALPACA_DEVICE_NUMBER "/interfaceversion", alpacaInterfaceVersion);
+      apc.on("/api/v1/safetymonitor/" ALPACA_DEVICE_NUMBER "/interfaceversion", []() { alpacaInterfaceVersion(1); });
       apc.on("/api/v1/safetymonitor/" ALPACA_DEVICE_NUMBER "/name", alpacaName);
       apc.on("/api/v1/safetymonitor/" ALPACA_DEVICE_NUMBER "/supportedactions", alpacaDefaultSupportedActions);
       apc.on("/api/v1/safetymonitor/" ALPACA_DEVICE_NUMBER "/issafe", alpacaSafetyMonitorIsSafe);
+    #endif
 
+    #if defined(WEATHER_PRESENT)
       apc.on("/api/v1/observingconditions/" ALPACA_DEVICE_NUMBER "/action", alpacaDefaultAction);
       apc.on("/api/v1/observingconditions/" ALPACA_DEVICE_NUMBER "/commandblind", alpacaMethodNotImplemented);
       apc.on("/api/v1/observingconditions/" ALPACA_DEVICE_NUMBER "/commandbool", alpacaMethodNotImplemented);
@@ -220,7 +300,7 @@ void Observatory::init(const char *fwName, int fwMajor, int fwMinor, const char 
       apc.on("/api/v1/observingconditions/" ALPACA_DEVICE_NUMBER "/description", alpacaDescription);
       apc.on("/api/v1/observingconditions/" ALPACA_DEVICE_NUMBER "/driverinfo", alpacaDriverInfo);
       apc.on("/api/v1/observingconditions/" ALPACA_DEVICE_NUMBER "/driverversion", alpacaDriverVersion);
-      apc.on("/api/v1/observingconditions/" ALPACA_DEVICE_NUMBER "/interfaceversion", alpacaInterfaceVersion);
+      apc.on("/api/v1/observingconditions/" ALPACA_DEVICE_NUMBER "/interfaceversion", []() { alpacaInterfaceVersion(1); });
       apc.on("/api/v1/observingconditions/" ALPACA_DEVICE_NUMBER "/name", alpacaName);
       apc.on("/api/v1/observingconditions/" ALPACA_DEVICE_NUMBER "/supportedactions", alpacaDefaultSupportedActions);
       apc.on("/api/v1/observingconditions/" ALPACA_DEVICE_NUMBER "/averageperiod", alpacaObservingConditionsAveragePeriod);
@@ -251,7 +331,7 @@ void Observatory::init(const char *fwName, int fwMajor, int fwMinor, const char 
       apc.on("/api/v1/switch/" ALPACA_DEVICE_NUMBER "/description", alpacaDescription);
       apc.on("/api/v1/switch/" ALPACA_DEVICE_NUMBER "/driverinfo", alpacaDriverInfo);
       apc.on("/api/v1/switch/" ALPACA_DEVICE_NUMBER "/driverversion", alpacaDriverVersion);
-      apc.on("/api/v1/switch/" ALPACA_DEVICE_NUMBER "/interfaceversion", alpacaInterfaceVersion);
+      apc.on("/api/v1/switch/" ALPACA_DEVICE_NUMBER "/interfaceversion", []() { alpacaInterfaceVersion(2); });
       apc.on("/api/v1/switch/" ALPACA_DEVICE_NUMBER "/name", alpacaName);
       apc.on("/api/v1/switch/" ALPACA_DEVICE_NUMBER "/supportedactions", alpacaDefaultSupportedActions);
       apc.on("/api/v1/switch/" ALPACA_DEVICE_NUMBER "/maxswitch", alpacaSwitchMaxSwitch);
@@ -277,7 +357,7 @@ void Observatory::init(const char *fwName, int fwMajor, int fwMinor, const char 
       apc.on("/api/v1/dome/" ALPACA_DEVICE_NUMBER "/description", alpacaDescription);
       apc.on("/api/v1/dome/" ALPACA_DEVICE_NUMBER "/driverinfo", alpacaDriverInfo);
       apc.on("/api/v1/dome/" ALPACA_DEVICE_NUMBER "/driverversion", alpacaDriverVersion);
-      apc.on("/api/v1/dome/" ALPACA_DEVICE_NUMBER "/interfaceversion", alpacaInterfaceVersion);
+      apc.on("/api/v1/dome/" ALPACA_DEVICE_NUMBER "/interfaceversion", []() { alpacaInterfaceVersion(2); });
       apc.on("/api/v1/dome/" ALPACA_DEVICE_NUMBER "/name", alpacaName);
       apc.on("/api/v1/dome/" ALPACA_DEVICE_NUMBER "/supportedactions", alpacaDefaultSupportedActions);
       apc.on("/api/v1/dome/" ALPACA_DEVICE_NUMBER "/altitude", alpacaDomeAltitude);
@@ -316,6 +396,8 @@ void Observatory::init(const char *fwName, int fwMajor, int fwMinor, const char 
       tls = new TlsDs3231;
     #elif TIME_LOCATION_SOURCE == DS3234
       tls = new TlsDs3234;
+    #elif TIME_LOCATION_SOURCE == GPS
+      tls = new TlsGPS;
     #elif TIME_LOCATION_SOURCE == NTP
       tls = new TlsNTP;
     #elif TIME_LOCATION_SOURCE == SD3031
@@ -324,9 +406,22 @@ void Observatory::init(const char *fwName, int fwMajor, int fwMinor, const char 
       tls = new TlsTeensy;
     #endif
 
-    tls->init();
-    #if TIME_LOCATION_SOURCE != NTP
-      startupTime = now();
+    #if TIME_LOCATION_SOURCE == GPS && TIME_LOCATION_PPS_SENSE != OFF
+      pps.init();
+    #endif
+    initError.tls = !tls->init();
+    #if TIME_LOCATION_SOURCE == GPS
+      gpsActive = !initError.tls;
+      updateTimeoutTime = millis() + (gpsActive ? GPS_TIMEOUT_MINUTES*60000UL : 24UL*60UL*60UL*1000UL);
+      VF("MSG: Observatory, start GPS check task (rate 5s priority 7)... ");
+      if (tasks.add(5000, 0, true, 7, gpsCheckWrapper, "gpsChk")) { VLF("success"); } else {
+        VLF("FAILED!");
+        tasks.setDurationComplete(tasks.getHandleByName("gpsPoll"));
+        initError.tls = true;
+        gpsActive = false;
+      }
+    #elif TIME_LOCATION_SOURCE != NTP
+      if (!initError.tls) startupTime = now();
     #endif
   #endif
 
@@ -334,14 +429,22 @@ void Observatory::init(const char *fwName, int fwMajor, int fwMinor, const char 
   VF("MSG: Observatory, start monitor task (rate 200ms priority 4)... ");
   if (tasks.add(200, 0, true, 4, observatoryWrapper, "Obsrvty")) { VLF("success"); } else { VLF("FAILED!"); }
 
+  if (nv().kv().getInitErrorFlag()) initError.nv = true;
+
   // finally, start the watchdog
-  watchdog.enable(8);
+  #if WATCHDOG != OFF
+    watchdog.enable(8);
+  #endif
 }
 
 void Observatory::connectionCheck() {
   #if CONNECT_CHECK_HOURS != OFF
     static int connectionCheckTry = 0;
     static unsigned long nextConnectionCheck = 1000UL*3600UL*(CONNECT_CHECK_HOURS/CHECK_FAST);
+    #if OPERATIONAL_MODE >= ETHERNET_FIRST && OPERATIONAL_MODE <= ETHERNET_LAST
+      // Startup can complete before DHCP; leave address acquisition to the manager.
+      if (!ethernetManager.isReady()) return;
+    #endif
     if ((long)(millis() - nextConnectionCheck) > 0) {
       connectionCheckTry++;
 
@@ -380,12 +483,20 @@ void Observatory::connectionCheck() {
 
         ethernetManager.restart();
 
-        #if STANDARD_COMMAND_CHANNEL == ON
-          ipSerial.restart();
+        #ifdef SERIAL_SIP
+          SERIAL_SIP.restart();
         #endif
 
-        #if PERSISTENT_COMMAND_CHANNEL == ON
-          pipSerial.restart();
+        #ifdef SERIAL_PIP1
+          SERIAL_PIP1.restart();
+        #endif
+
+        // A hardware reset closes the HTTP listening sockets too.
+        #if WEB_SERVER_DEFAULT_INSTANCE == ON
+          if (www.webServer != nullptr) www.webServer->begin();
+        #endif
+        #if ASCOM_ALPACA_SERVER == ON
+          if (apc.webServer != nullptr) apc.webServer->begin();
         #endif
 
         #if TIME_LOCATION_SOURCE == NTP
@@ -402,6 +513,7 @@ void Observatory::connectionCheck() {
 }
 
 void Observatory::poll() {
+  if (nv().kv().getInitErrorFlag()) initError.nv = true;
 
   connectionCheck();
 
@@ -416,7 +528,7 @@ void Observatory::poll() {
   #endif
 
   // handle WiFi/Ethernet servers
-  #if WWW_SERVER == ON
+  #if WEB_SERVER_DEFAULT_INSTANCE == ON
     www.handleClient();
   #endif
 
@@ -434,7 +546,9 @@ void Observatory::poll() {
   // a wall mounted push button to open/close the roof or shutter
   #ifdef ROOF_PRESENT
     #if ROOF_ACTUATE_SENSE != OFF
-      if (sense.isOn(ROOF_ACTUATE_SENSE) && sense.stableMillis(ROOF_ACTUATE_SENSE) > 1000) {
+      if (!sense.isOn(ROOF_ACTUATE_SENSE)) roofButtonHandled = false; else
+      if (!roofButtonHandled && sense.stableMillis(ROOF_ACTUATE_SENSE) > 1000) {
+        roofButtonHandled = true;
         #if ROOF_LIMIT_OPENED_SENSE != OFF && ROOF_LIMIT_CLOSED_SENSE != OFF
           if (roof.isMoving()) roof.stop(); else
           if (sense.isOn(ROOF_LIMIT_CLOSED_SENSE)) roof.open(); else roof.close();
@@ -443,10 +557,6 @@ void Observatory::poll() {
     #endif
   #endif
 
-  // keep DHCP alive if used
-  #if OPERATIONAL_MODE >= ETHERNET_FIRST && OPERATIONAL_MODE <= ETHERNET_LAST
-    if (ethernetManager.settings.dhcpEnabled) Ethernet.maintain();
-  #endif
 }
 
 Observatory observatory;

@@ -99,7 +99,7 @@ void Weather::poll(void) {
           VF("MSG: Weather, log "); VL(fileName);
         #endif
 
-        if (!FS.exists(fileName)) {
+        if (!FileSystem.exists(fileName)) {
           #if DEBUG_SD == VERBOSE
             VLF("MSG: Weather, log doesn't exist...");
           #endif
@@ -109,13 +109,13 @@ void Weather::poll(void) {
             time_t t1 = t - LOG_CLEANUP_DAYS_AGO*24L*60L*60L;
             char oldFileName[32];
             sprintf(oldFileName, FS_PREFIX "L%02d%02d%02d.TXT", year(t1) - 2000, month(t1), day(t1));
-            if (FS.exists(oldFileName)) {
+            if (FileSystem.exists(oldFileName)) {
               #if DEBUG_SD == VERBOSE
                 VF("MSG: Weather, remove old log file: ");
               #endif
-              FS.remove(oldFileName);
+              FileSystem.remove(oldFileName);
               #if DEBUG_SD == VERBOSE
-                if (!FS.exists(oldFileName)) { VLF("success."); } else { VLF("failed."); }
+                if (!FileSystem.exists(oldFileName)) { VLF("success."); } else { VLF("failed."); }
               #endif
             } else {
               #if DEBUG_SD == VERBOSE
@@ -124,10 +124,8 @@ void Weather::poll(void) {
             }
           #endif
 
-          // for example: fill the datafile 2 per minute * 60 * 24 = 2880 records per day
-          // each record is as follows (80 bytes):
-          // size = 250400/day
-          dataFile = FS.open(fileName, FILE_WRITE);
+          // Preallocate LOG_RECORDS_PER_DAY records of 80 bytes each.
+          dataFile = FileSystem.open(fileName, FILE_WRITE);
           if (dataFile) {
             #if DEBUG_SD == VERBOSE
               VF("MSG: Weather, log create file "); VL(fileName);
@@ -158,27 +156,32 @@ void Weather::poll(void) {
           VLF("MSG: Weather, log opening file");
         #endif
 
-        // write to the sdcard file
-        dataFile = FS.open(fileName, FILE_WRITE);
+        // Update the existing daily log without truncating earlier records.
+        #ifdef ESP32
+          dataFile = FileSystem.open(fileName, "r+");
+        #else
+          dataFile = FileSystem.open(fileName, FILE_WRITE);
+        #endif
         if (dataFile) {
 
           #if DEBUG_SD != OFF
             VF("MSG: Weather, log writing data at record "); V(logRecordLocation(t)); VL("...");
           #endif
 
-          dataFile.seek(logRecordLocation(t)*80L);
-          char temp[32];
-          sprintf(temp, "%02d%02d%02d", hour(t), minute(t), second(t));
-          dataFile.print(temp); dataFile.print(":");                                     //00, 8 (time)
-          dtostrf2(sa,5,1,-99.9,999.9,temp);  dataFile.print(" "); dataFile.print(temp); //07, 6 (short term average ambient temperature)
-          dtostrf2(sad,5,1,-99.9,999.9,temp); dataFile.print(" "); dataFile.print(temp); //13, 6 (short term average dif (sky) temperature)
-          dtostrf2(lad,5,1,-99.9,999.9,temp); dataFile.print(" "); dataFile.print(temp); //19, 6 (long term average dif (sky) temperature)
-          dtostrf2(p,6,1,-999.9,9999.9,temp); dataFile.print(" "); dataFile.print(temp); //25, 7 (pressure)
-          dtostrf2(h,5,1,-99.9,999.9,temp);   dataFile.print(" "); dataFile.print(temp); //32, 6 (humidity)
-          dtostrf2(wa,5,1,-99.9,999.9,temp);  dataFile.print(" "); dataFile.print(temp); //38, 6 (short term average windspeed)
-          dtostrf2(q,5,2,-9.99,99.99,temp);   dataFile.print(" "); dataFile.print(temp); //44, 6 (sky quality)
-          for (int i = 0; i < 29; i++) dataFile.print(" ");                              //  ,29
-          dataFile.print("\r\n");                                                        //  , 2
+          if (dataFile.seek(logRecordLocation(t)*80L)) {
+            char temp[32];
+            sprintf(temp, "%02d%02d%02d", hour(t), minute(t), second(t));
+            dataFile.print(temp); dataFile.print(":");                                     //00, 7 (time)
+            dtostrf2(sa,5,1,-99.9,999.9,temp);  dataFile.print(" "); dataFile.print(temp); //07, 6 (short term average ambient temperature)
+            dtostrf2(sad,5,1,-99.9,999.9,temp); dataFile.print(" "); dataFile.print(temp); //13, 6 (short term average dif (sky) temperature)
+            dtostrf2(lad,5,1,-99.9,999.9,temp); dataFile.print(" "); dataFile.print(temp); //19, 6 (long term average dif (sky) temperature)
+            dtostrf2(p,6,1,-999.9,9999.9,temp); dataFile.print(" "); dataFile.print(temp); //25, 7 (pressure)
+            dtostrf2(h,5,1,-99.9,999.9,temp);   dataFile.print(" "); dataFile.print(temp); //32, 6 (humidity)
+            dtostrf2(wa,5,1,-99.9,999.9,temp);  dataFile.print(" "); dataFile.print(temp); //38, 6 (short term average windspeed)
+            dtostrf2(q,5,2,-9.99,99.99,temp);   dataFile.print(" "); dataFile.print(temp); //44, 6 (sky quality)
+            for (int i = 0; i < 28; i++) dataFile.print(" ");                              //50,28
+            dataFile.print("\r\n");                                                        //78, 2
+          }
 
           #if DEBUG_SD == VERBOSE
             VLF("MSG: Weather, log close file");
@@ -192,7 +195,7 @@ void Weather::poll(void) {
             VLF("MSG: Weather, log debug output opening...");
           #endif
           int n;
-          dataFile = FS.open(fileName, FILE_READ);
+          dataFile = FileSystem.open(fileName, FILE_READ);
           if (dataFile) {
             char temp[120];
             dataFile.seek(logRecordLocation(t)*80L);
@@ -242,8 +245,6 @@ float Weather::cloudCover() {
     if (delta <= (WEATHER_CLDY_THRESHOLD+WEATHER_VCLD_THRESHOLD)/2.0) percent = 80; else
     if (delta <= WEATHER_VCLD_THRESHOLD) percent = 90; else
     if (delta >  WEATHER_VCLD_THRESHOLD) percent = 100;
-  #else
-    percent = 100;
   #endif
   return percent;
 }

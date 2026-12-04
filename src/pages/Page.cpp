@@ -2,6 +2,8 @@
 #include <Arduino.h>
 #include "Page.h"
 
+#if WEB_SERVER_DEFAULT_INSTANCE == ON
+
 void pageHeader(int selected) {
   char temp[300];
 
@@ -35,3 +37,5 @@ void pageHeader(int selected) {
 
   strcpy_P(temp, html_page_header_end); www.sendContent(temp);
 }
+
+#endif

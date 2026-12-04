@@ -3,6 +3,7 @@
 
 #include "../Common.h"
 #include "../lib/tasks/OnTask.h"
+#include <TimeLib.h>
 
 #include "../lib/convert/Convert.h"
 #include "../lib/sense/Sense.h"
@@ -19,6 +20,8 @@
 #include "roof/Roof.h"
 #include "dome/Dome.h"
 #include "../plugins/Plugins.config.h"
+
+extern time_t startupTime;
 
 bool Observatory::command(char reply[], char command[], char parameter[], bool *supressFrame, bool *numericReply, CommandError *commandError) {
 
@@ -70,15 +73,16 @@ bool Observatory::command(char reply[], char command[], char parameter[], bool *
   #endif
 
   if (command[0] == 'G') {
-    //  :GAn#  Get Analog n state
+    //  :GAn#  Get analog channel n; use 1..9 or A..F for channels 1..15
     //         Example: :GA1#
-    //         Returns: 124# (0 to 1023, 0 to 5V)
+    //         Returns: normalized reading times 1023, rounded, or NaN text, followed by #
+    //         Full scale is HAL_VCC; channel 16 has no command encoding here.
     if (command[1] == 'A' && parameter[1] == 0) {
-      if ((parameter[0] >= '0' && parameter[0] <= '9') || (parameter[0] >= 'A' && parameter[0] <= 'F')) {
+      if ((parameter[0] >= '1' && parameter[0] <= '9') || (parameter[0] >= 'A' && parameter[0] <= 'F')) {
         int i = parameter[0] - '0';
         if (i > 9) i -= 7;
         *numericReply = false;
-        sprintf(reply, "%d", (int)lroundf(analog.read(i)*1023.0));
+        sprintF(reply, "%0.0f", roundf(analogInputs.read(i)*1023.0F));
       } else *commandError = CE_PARAM_RANGE;
     } else
 
@@ -129,10 +133,13 @@ bool Observatory::command(char reply[], char command[], char parameter[], bool *
       *numericReply = false;
     } else
 
-    //  :IT#  get Timeout #defines
+    //  :IT#  Get roof interlock delays in seconds
     //         Returns: 1.5,2.0#, ROOF_INTERLOCK_PRE_MOVE_TIME,ROOF_INTERLOCK_POST_MOVE_TIME
     if (command[1] == 'T' && parameter[0] == 0) {
-      sprintf(reply, "%.1f,%.1f", ROOF_INTERLOCK_PRE_MOVE_TIME, ROOF_INTERLOCK_POST_MOVE_TIME);
+      char pre[16], post[16];
+      sprintF(pre, "%.1f", ROOF_INTERLOCK_PRE_MOVE_TIME);
+      sprintF(post, "%.1f", ROOF_INTERLOCK_POST_MOVE_TIME);
+      sprintf(reply, "%s,%s", pre, post);
       *numericReply = false;
     } else return false;
   } else
@@ -140,17 +147,33 @@ bool Observatory::command(char reply[], char command[], char parameter[], bool *
   if (command[0] == 'S') {
     //  :SU[MM/DD/YYYY,HH:MM:SS]#
     //            Set the UTC Date and Time
-    //            Return: 0 failure, 1 success
+    //            Return: 0 failure, 1 success; years 2022..3000 (SD3031: through 2099).
     if (command[1] == 'U') {
       if (strlen(parameter) == 19 && parameter[2] == '/' && parameter[5] == '/' && parameter[10] == ',' && parameter[13] == ':' && parameter[16] == ':') {
-        int m = atoi(&parameter[0]);
-        int d = atoi(&parameter[3]);
-        int y = atoi(&parameter[6]);
-        int h = atoi(&parameter[11]);
-        int n = atoi(&parameter[14]);
-        int s = atoi(&parameter[17]);
-        if (m >= 1 && m <= 12 && d >= 1 && d <= 31 && y >= 2022 && y <= 3000 && h >= 0 && h <= 23 && n >= 0 && n <= 59 && s >= 0 && s <= 59) {
-          tls->set(y, m, d, h, n, s);
+        for (int i = 0; i < 19; i++) {
+          if (i == 2 || i == 5 || i == 10 || i == 13 || i == 16) continue;
+          if (parameter[i] < '0' || parameter[i] > '9') {
+            *commandError = CE_PARAM_FORM;
+            return true;
+          }
+        }
+        char dateText[11];
+        memcpy(dateText, parameter, 10);
+        dateText[10] = 0;
+        GregorianDate date;
+        double hours;
+        if (convert.dateToGregorian(&date, dateText) && date.year >= 2022 && date.year <= 3000 &&
+            convert.hmsToDouble(&hours, &parameter[11], PM_HIGH)) {
+          long seconds = lround(hours*3600.0);
+          #if TIME_LOCATION_SOURCE == SD3031
+            if (date.year > 2099) { *commandError = CE_PARAM_RANGE; return true; }
+          #endif
+          tls->set(date.year, date.month, date.day, seconds/3600, (seconds/60)%60, seconds%60);
+          #if TIME_LOCATION_SOURCE == DS3231 || TIME_LOCATION_SOURCE == DS3234 || TIME_LOCATION_SOURCE == SD3031 || TIME_LOCATION_SOURCE == TEENSY
+            initError.tls = !tls->isReady();
+            if (!initError.tls && startupTime == 0) startupTime = now();
+            if (initError.tls) *commandError = CE_0;
+          #endif
         } else *commandError = CE_PARAM_RANGE;
       } else *commandError = CE_PARAM_FORM;
     } else

@@ -2,6 +2,31 @@
 // Validate current configuration
 #pragma once
 
+#if STEP_DIR_PIO != OFF && STEP_DIR_PIO != ON
+  #error "Configuration (Config.h): STEP_DIR_PIO must be OFF or ON."
+#endif
+#if STEP_DIR_PIO == ON
+  #if STEP_WAVE_FORM != PULSE && STEP_WAVE_FORM != SQUARE
+    #error "Configuration (Config.h): STEP_DIR_PIO requires STEP_WAVE_FORM SQUARE or PULSE."
+  #endif
+  #if defined(__MBED__) || !(defined(ARDUINO_ARCH_RP2040) || defined(ARDUINO_ARCH_RP2350) || defined(PICO_RP2350))
+    #error "Configuration (Config.h): STEP_DIR_PIO requires the Arduino-Pico RP2040/RP2350 core."
+  #endif
+  #if !defined(STEP_DIR_MOTOR_PRESENT)
+    #error "Configuration (Config.h): STEP_DIR_PIO requires a local step/dir axis."
+  #endif
+  #if !defined(__MBED__) && (defined(ARDUINO_ARCH_RP2040) || defined(ARDUINO_ARCH_RP2350))
+    #include <hardware/pio.h>
+    #if (defined(AXIS1_STEP_DIR_PRESENT) + defined(AXIS2_STEP_DIR_PRESENT) + \
+         defined(AXIS3_STEP_DIR_PRESENT) + defined(AXIS4_STEP_DIR_PRESENT) + \
+         defined(AXIS5_STEP_DIR_PRESENT) + defined(AXIS6_STEP_DIR_PRESENT) + \
+         defined(AXIS7_STEP_DIR_PRESENT) + defined(AXIS8_STEP_DIR_PRESENT) + \
+         defined(AXIS9_STEP_DIR_PRESENT)) > NUM_PIOS*2
+      #error "Configuration (Config.h): STEP_DIR_PIO supports at most four step/dir axes on RP2040 or six on RP2350."
+    #endif
+  #endif
+#endif
+
 // Pinmap
 #if PINMAP != OFF && (PINMAP < PINMAP_FIRST || PINMAP > PINMAP_LAST)
   #error "Configuration (Config.h): Unrecognized PINMAP must OFF or set to a known pinmap."
@@ -42,14 +67,26 @@
   #error "Configuration (Config.h): TIME_ZONE must be a number between -12 and 13 (hours.)"
 #endif
 
-#if (TIME_DISPLAY != STD) && (TIME_DISPLAY != UT1) && (TIME_DISPLAY != DST)
-  #error "Configuration (Config.h): TIME_DISPLAY must be either STD, UT1, or DST"
+#if (TIME_DISPLAY != STD) && (TIME_DISPLAY != UT1)
+  #error "Configuration (Config.h): TIME_DISPLAY must be either STD or UT1."
 #endif
 
 // Status
 #if (TIME_LOCATION_SOURCE != DS3231) && (TIME_LOCATION_SOURCE != DS3234) && (TIME_LOCATION_SOURCE != GPS) && \
     (TIME_LOCATION_SOURCE != NTP) && (TIME_LOCATION_SOURCE != SD3031) && (TIME_LOCATION_SOURCE != TEENSY)
   #error "Configuration (Config.h): TIME_LOCATION_SOURCE must be either DS3231, DS3234, GPS, NTP, SD3031 or TEENSY"
+#endif
+
+#if TIME_LOCATION_SOURCE == GPS
+  #if SERIAL_GPS == OFF
+    #error "Configuration (Config.h): GPS requires SERIAL_GPS to select a dedicated serial port."
+  #endif
+  #if SERIAL_GPS_BAUD <= 0
+    #error "Configuration (Config.h): SERIAL_GPS_BAUD must be a positive baud rate."
+  #endif
+  #if GPS_TIMEOUT_MINUTES < 0 || GPS_MIN_WAIT_MINUTES < 0
+    #error "Configuration (Extended.config.h): GPS timeout and stabilization wait must be zero or positive minutes."
+  #endif
 #endif
 
 #if (STAT_MAINS_SENSE < 1 || STAT_MAINS_SENSE > 8) && STAT_MAINS_SENSE != OFF
@@ -103,6 +140,10 @@
 
 #if WEATHER_CHARTS != OFF && WEATHER_CHARTS != ON
   #error "Configuration (Config.h): WEATHER, OCS website weather charts option, must OFF or ON."
+#endif
+
+#if WEATHER_SENSOR_TIMEOUT < 1 || WEATHER_SENSOR_TIMEOUT > 3600
+  #error "Configuration (Config.h): WEATHER_SENSOR_TIMEOUT must be between 1 and 3600 (seconds.)"
 #endif
 
 #if WEATHER_TEMPERATURE != OFF && WEATHER_TEMPERATURE != ON
@@ -247,6 +288,10 @@
 #endif
 
 // Thermostat
+#if THERMOSTAT_SENSOR_TIMEOUT < 1 || THERMOSTAT_SENSOR_TIMEOUT > 3600
+  #error "Configuration (Config.h): THERMOSTAT_SENSOR_TIMEOUT must be between 1 and 3600 (seconds.)"
+#endif
+
 #if THERMOSTAT != OFF && THERMOSTAT != ON
   #error "Configuration (Config.h): THERMOSTAT, OCS website thermostat panel display, must OFF or ON."
 #endif
@@ -411,17 +456,15 @@
   #error "Configuration (Config.h): ROOF_POWER_PWM_SOFTSTART must OFF or ON."
 #endif
 
-#if ROOF_MOTOR_RELAY_MOMENTARY == ON
-  #if ROOF_POWER_RELAY != OFF
-    #if ROOF_POWER_PWM_FREQUENCY != OFF
-      #error "Configuration (Config.h): For ROOF_MOTOR_RELAY_MOMENTARY the setting ROOF_POWER_PWM_FREQUENCY must be OFF."
-    #endif
-    #if ROOF_POWER_PWM_POWER != OFF
-      #error "Configuration (Config.h): For ROOF_MOTOR_RELAY_MOMENTARY the setting ROOF_POWER_PWM_POWER must be OFF."
-    #endif
-    #if ROOF_POWER_PWM_SOFTSTART != OFF
-      #error "Configuration (Config.h): For ROOF_MOTOR_RELAY_MOMENTARY the setting ROOF_POWER_PWM_SOFTSTART must be OFF."
-    #endif
+#if ROOF_POWER_PWM_FREQUENCY != OFF || ROOF_POWER_PWM_POWER != OFF || ROOF_POWER_PWM_SOFTSTART == ON
+  #if ROOF_POWER_RELAY == OFF
+    #error "Configuration (Config.h): Roof PWM and soft start require ROOF_POWER_RELAY."
+  #endif
+  #if ROOF_POWER_PWM_FREQUENCY == OFF || ROOF_POWER_PWM_POWER == OFF
+    #error "Configuration (Config.h): Roof PWM and soft start require both ROOF_POWER_PWM_FREQUENCY and ROOF_POWER_PWM_POWER."
+  #endif
+  #if ROOF_MOTOR_RELAY_MOMENTARY == ON
+    #error "Configuration (Config.h): Roof PWM and soft start require ROOF_MOTOR_RELAY_MOMENTARY OFF."
   #endif
 #endif
 
@@ -440,6 +483,27 @@
 #if (ROOF_LIMIT_OPENED_SENSE < 1 || ROOF_LIMIT_OPENED_SENSE > 8) && ROOF_LIMIT_OPENED_SENSE != OFF
   #error "Configuration (Config.h): ROOF_SENSE_LIMIT_OPENED must OFF or a number between 1 and 8 (SENSE#.)"
 #endif
+
+// Roof limit inputs can be read by the relay timer ISR; GpioEx reads may use a bus.
+#define ROOF_LIMIT_USES_GPIO_EX(channel) \
+  (((channel) == 1 && SENSE1_PIN >= 0x200) || \
+   ((channel) == 2 && SENSE2_PIN >= 0x200) || \
+   ((channel) == 3 && SENSE3_PIN >= 0x200) || \
+   ((channel) == 4 && SENSE4_PIN >= 0x200) || \
+   ((channel) == 5 && SENSE5_PIN >= 0x200) || \
+   ((channel) == 6 && SENSE6_PIN >= 0x200) || \
+   ((channel) == 7 && SENSE7_PIN >= 0x200) || \
+   ((channel) == 8 && SENSE8_PIN >= 0x200))
+
+#if ROOF_LIMIT_USES_GPIO_EX(ROOF_LIMIT_CLOSED_SENSE)
+  #error "Configuration (Config.h): ROOF_LIMIT_CLOSED_SENSE must select a native MCU pin, not a GpioEx pin."
+#endif
+
+#if ROOF_LIMIT_USES_GPIO_EX(ROOF_LIMIT_OPENED_SENSE)
+  #error "Configuration (Config.h): ROOF_LIMIT_OPENED_SENSE must select a native MCU pin, not a GpioEx pin."
+#endif
+
+#undef ROOF_LIMIT_USES_GPIO_EX
 
 #if ROOF_TIME_AVG < 10 || ROOF_TIME_AVG > 1200
   #error "Configuration (Config.h): ROOF_TIME_AVG must be a number between 10 and 1200 (seconds.)"
@@ -467,6 +531,42 @@
 
 #if DOME_SHUTTER_LOCK != OFF && DOME_SHUTTER_LOCK != ON
   #error "Configuration (Config.h): DOME_SHUTTER_LOCK must be either ON or OFF."
+#endif
+
+#if AXIS1_DRIVER_MODEL != OFF && !defined(AXIS1_DRIVER_PRESENT) && !defined(AXIS1_SERVO_PRESENT)
+  #error "Configuration (Config.h): AXIS1_DRIVER_MODEL is not supported by OCS; use a standalone step/dir driver, TMC2240, SERVO_PE, or SERVO_EE."
+#endif
+
+#ifdef AXIS1_SERVO_PRESENT
+  #if AXIS1_ENCODER != AB && AXIS1_ENCODER != CW_CCW && AXIS1_ENCODER != PULSE_DIR && AXIS1_ENCODER != PULSE_ONLY && AXIS1_ENCODER != VIRTUAL && AXIS1_ENCODER != AS37_H39B_B && AXIS1_ENCODER != SERIAL_BRIDGE
+    #error "Configuration (Config.h): AXIS1_ENCODER must select a supported encoder for this servo axis."
+  #endif
+  #if AXIS1_SERVO_FEEDBACK != PID && AXIS1_SERVO_FEEDBACK != DUAL_PID
+    #error "Configuration (Config.h): AXIS1_SERVO_FEEDBACK must be PID or DUAL_PID (legacy FB_PID)."
+  #endif
+  #if AXIS1_SERVO_FLTR != OFF && AXIS1_SERVO_FLTR != KALMAN && AXIS1_SERVO_FLTR != ROLLING
+    #error "Configuration (Config.h): AXIS1_SERVO_FLTR must be OFF, KALMAN, or ROLLING (legacy WINDOWING)."
+  #endif
+#endif
+
+#if AXIS2_DRIVER_MODEL != OFF && !defined(AXIS2_DRIVER_PRESENT) && !defined(AXIS2_SERVO_PRESENT)
+  #error "Configuration (Config.h): AXIS2_DRIVER_MODEL is not supported by OCS; use a standalone step/dir driver, TMC2240, SERVO_PE, or SERVO_EE."
+#endif
+
+#ifdef AXIS2_SERVO_PRESENT
+  #if AXIS2_ENCODER != AB && AXIS2_ENCODER != CW_CCW && AXIS2_ENCODER != PULSE_DIR && AXIS2_ENCODER != PULSE_ONLY && AXIS2_ENCODER != VIRTUAL && AXIS2_ENCODER != AS37_H39B_B && AXIS2_ENCODER != SERIAL_BRIDGE
+    #error "Configuration (Config.h): AXIS2_ENCODER must select a supported encoder for this servo axis."
+  #endif
+  #if AXIS2_SERVO_FEEDBACK != PID && AXIS2_SERVO_FEEDBACK != DUAL_PID
+    #error "Configuration (Config.h): AXIS2_SERVO_FEEDBACK must be PID or DUAL_PID (legacy FB_PID)."
+  #endif
+  #if AXIS2_SERVO_FLTR != OFF && AXIS2_SERVO_FLTR != KALMAN && AXIS2_SERVO_FLTR != ROLLING
+    #error "Configuration (Config.h): AXIS2_SERVO_FLTR must be OFF, KALMAN, or ROLLING (legacy WINDOWING)."
+  #endif
+#endif
+
+#if ((defined(AXIS1_SERVO_PRESENT) && AXIS1_ENCODER == SERIAL_BRIDGE) || (defined(AXIS2_SERVO_PRESENT) && AXIS2_ENCODER == SERIAL_BRIDGE)) && !defined(SERIAL_ENCODER)
+  #error "Configuration (Config.h): SERIAL_BRIDGE requires SERIAL_ENCODER to select a dedicated serial port."
 #endif
 
 #if AXIS1_DRIVER_STATUS != OFF && AXIS1_DRIVER_STATUS != ON && AXIS1_DRIVER_STATUS != HIGH && AXIS1_DRIVER_STATUS != LOW

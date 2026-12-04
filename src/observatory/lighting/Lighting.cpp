@@ -10,8 +10,7 @@
 void Lighting::init() {
   #if LIGHT_STRIP_DATA_PIN != OFF
     #if defined(LIGHT_STRIP_3V3_POWER_PIN) && LIGHT_STRIP_3V3_POWER_PIN != OFF
-      pinModeEx(LIGHT_STRIP_3V3_POWER_PIN, OUTPUT);
-      digitalWriteEx(LIGHT_STRIP_3V3_POWER_PIN, HIGH);
+      pinModeEx2(LIGHT_STRIP_3V3_POWER_PIN, OUTPUT, HIGH);
     #endif
     FastLED.addLeds LIGHT_STRIP_INIT (leds, LIGHT_STRIP_COUNT);
     for (int index = 0; index <= LIGHT_STRIP_COUNT - 1; index++) leds[index] = 0;
@@ -22,8 +21,12 @@ void Lighting::init() {
 void Lighting::set(LightLocation location, LightMode mode) {
 
   #if LIGHT_STRIP_DATA_PIN != OFF
-    const int ObservingRoom[2] = LIGHT_STRIP_OR_RANGE;
-    const int WarmRoom[2] = LIGHT_STRIP_WR_RANGE;
+    constexpr int ObservingRoom[2] = LIGHT_STRIP_OR_RANGE;
+    constexpr int WarmRoom[2] = LIGHT_STRIP_WR_RANGE;
+    static_assert(ObservingRoom[0] >= 0 && ObservingRoom[0] <= ObservingRoom[1] && ObservingRoom[1] < LIGHT_STRIP_COUNT,
+                  "Configuration (Config.h): LIGHT_STRIP_OR_RANGE must be ordered within 0..LIGHT_STRIP_COUNT-1.");
+    static_assert(WarmRoom[0] >= 0 && WarmRoom[0] <= WarmRoom[1] && WarmRoom[1] < LIGHT_STRIP_COUNT,
+                  "Configuration (Config.h): LIGHT_STRIP_WR_RANGE must be ordered within 0..LIGHT_STRIP_COUNT-1.");
     CRGB rgb;
     switch (mode) {
       case LM_OFF: rgb = 0x000000; break;
@@ -84,12 +87,18 @@ LightMode Lighting::get(LightLocation location) {
     case LL_OBSERVING_ROOM:
       if (relay.isOn(LIGHT_ORR_RELAY)) relayLightMode = LM_RED;
       if (relay.isOn(LIGHT_ORW_RELAY)) relayLightMode = LM_WHITE;
-      if (observingRoomLightMode < relayLightMode) return relayLightMode; else return observingRoomLightMode;
+      #if LIGHT_STRIP_DATA_PIN != OFF
+        if (observingRoomLightMode > relayLightMode) return observingRoomLightMode;
+      #endif
+      return relayLightMode;
     break;
     case LL_WARM_ROOM:
       if (relay.isOn(LIGHT_WRR_RELAY)) relayLightMode = LM_RED;
       if (relay.isOn(LIGHT_WRW_RELAY)) relayLightMode = LM_WHITE;
-      if (warmRoomLightMode < relayLightMode) return relayLightMode; else return warmRoomLightMode;
+      #if LIGHT_STRIP_DATA_PIN != OFF
+        if (warmRoomLightMode > relayLightMode) return warmRoomLightMode;
+      #endif
+      return relayLightMode;
     break;
     default:
       return LM_OFF;

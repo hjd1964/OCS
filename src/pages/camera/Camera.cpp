@@ -2,6 +2,8 @@
 // Observatory camera
 #include "Camera.h"
 
+#if WEB_SERVER_DEFAULT_INSTANCE == ON
+
 void cameraPage() {
   char temp[256] = "";
 
@@ -36,3 +38,5 @@ void cameraPage() {
   www.sendContent(F("</div></body></html>\r\n"));
   www.sendContent("");
 }
+
+#endif

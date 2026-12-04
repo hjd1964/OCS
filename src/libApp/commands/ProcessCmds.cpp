@@ -5,6 +5,7 @@
 
 #include "../../lib/tasks/OnTask.h"
 #include "../../lib/convert/Convert.h"
+#include "../../lib/analog/Analog.h"
 
 #include "../../observatory/Observatory.h"
 #include "ProcessCmds.h"
@@ -45,12 +46,12 @@
   #define L_CE_UNK                     "unknown"
 
   static const char commandErrorStr[26][25] = {
-  L_CE_NONE, L_CE_1, L_CE_0, L_CE_CMD_UNKNOWN, L_CE_REPLY_UNKNOWN, L_CE_PARAM_RANGE,
+  L_CE_NONE, L_CE_0, L_CE_CMD_UNKNOWN, L_CE_REPLY_UNKNOWN, L_CE_PARAM_RANGE,
   L_CE_PARAM_FORM, L_CE_ALIGN_FAIL, L_CE_ALIGN_NOT_ACTIVE, L_CE_NOT_PARKED_OR_AT_HOME,
   L_CE_PARKED, L_CE_PARK_FAILED, L_CE_NOT_PARKED, L_CE_NO_PARK_POSITION_SET, L_CE_SLEW_FAIL,
   L_CE_LIBRARY_FULL, L_CE_SLEW_ERR_BELOW_HORIZON, L_CE_SLEW_ERR_ABOVE_OVERHEAD,
   L_CE_SLEW_ERR_IN_STANDBY, L_CE_SLEW_ERR_IN_PARK, L_CE_SLEW_ERR_SLEW, L_CE_SLEW_ERR_OUTSIDE_LIMITS,
-  L_CE_SLEW_ERR_HARDWARE_FAULT, L_CE_MOUNT_IN_MOTION, L_CE_SLEW_ERR_UNSPECIFIED, L_CE_UNK
+  L_CE_SLEW_ERR_HARDWARE_FAULT, L_CE_MOUNT_IN_MOTION, L_CE_SLEW_ERR_UNSPECIFIED, L_CE_UNK, L_CE_1
   };
 #endif
 
@@ -79,13 +80,21 @@
   CommandProcessor processCommandsBT(9600,'T');
   void processCmdsBT() { processCommandsBT.poll(); }
 #endif
-#ifdef SERIAL_SIP
-  CommandProcessor processCommandsSIP(9600,'I');
-  void processCmdsSIP() { ::yield(); processCommandsSIP.poll(); }
-#endif
 #ifdef SERIAL_PIP1
   CommandProcessor processCommandsPIP1(9600,'1');
   void processCmdsPIP1() { ::yield(); processCommandsPIP1.poll(); }
+#endif
+#ifdef SERIAL_PIP2
+  CommandProcessor processCommandsPIP2(9600,'2');
+  void processCmdsPIP2() { ::yield(); processCommandsPIP2.poll(); }
+#endif
+#ifdef SERIAL_PIP3
+  CommandProcessor processCommandsPIP3(9600,'3');
+  void processCmdsPIP3() { ::yield(); processCommandsPIP3.poll(); }
+#endif
+#ifdef SERIAL_SIP
+  CommandProcessor processCommandsSIP(9600,'I');
+  void processCmdsSIP() { ::yield(); processCommandsSIP.poll(); }
 #endif
 #ifdef SERIAL_LOCAL
   CommandProcessor processCommandsLocal(9600,'L');
@@ -103,7 +112,11 @@ CommandProcessor::~CommandProcessor() {
 
 void CommandProcessor::poll() {
   if (!serialReady) { delay(200); SerialPort.begin(serialBaud); serialReady = true; }
-  if (SerialPort.available()) buffer.add(SerialPort.read()); else return;
+  bool newClient = false;
+  int count = SerialPort.available(newClient);
+  // Discard the previous client's partial frame, even if no new data has arrived.
+  if (newClient) buffer.flush();
+  if (count) buffer.add(SerialPort.read()); else return;
 
   if (buffer.ready()) {
     char reply[50] = "";
@@ -113,7 +126,7 @@ void CommandProcessor::poll() {
     commandError = command(reply, buffer.getCmd(), buffer.getParameter(), &supressFrame, &numericReply);
 
     if (numericReply) {
-      if (commandError != CE_NONE && commandError != CE_1) strcpy(reply,"0"); else strcpy(reply,"1");
+      if (commandError != CE_NONE && commandError != CE_1) sstrcpy(reply,"0"); else sstrcpy(reply,"1");
       supressFrame = true;
     }
     if (strlen(reply) > 0 || buffer.checksum) {
@@ -133,7 +146,7 @@ void CommandProcessor::poll() {
     if (commandError != CE_NULL) {
       lastCommandError = commandError;
       #if DEBUG_ECHO_COMMANDS == ON
-        if (commandError > CE_0) { DF(", Error "); D(commandErrorStr[commandError]); }
+        if (commandError > CE_0 && commandError != CE_1) { DF(", Error "); D(commandErrorStr[commandError]); }
       #endif
     }
     #if DEBUG_ECHO_COMMANDS == ON
@@ -153,12 +166,12 @@ CommandError CommandProcessor::command(char *reply, char *command, char *paramet
   // silent bool "errors" allow processing commands more than once
   if (commandError == CE_0 || commandError == CE_1) return commandError;
 
-  // :SB[n]#    Set Baud Rate where n is an ASCII digit (1..9) with the following interpertation
+  // :SB[n]#    Set baud rate where n is exactly one ASCII digit (0..9) with the following interpretation
   //            0=115.2K, 1=56.7K, 2=38.4K, 3=28.8K, 4=19.2K, 5=14.4K, 6=9600, 7=4800, 8=2400, 9=1200
   //            Returns: 1 (at the current baud rate and then changes to the new rate for further communication)
   if (command[0] == 'S' && command[1] == 'B') {
     int rate = parameter[0] - '0';
-    if (rate >= 0 && rate <= 9) {
+    if (rate >= 0 && rate <= 9 && parameter[1] == 0) {
       const static long baud[10] = {115200, 56700, 38400, 28800, 19200, 14400, 9600, 4800, 2400, 1200};
       SerialPort.print("1");
       tasks.yield(50);
@@ -169,7 +182,7 @@ CommandError CommandProcessor::command(char *reply, char *command, char *paramet
   } else
 
   // :GX9F#     Get internal MCU temperature in deg. C
-  //            Returns: +/-n.n
+  //            Returns: rounded integer temperature followed by #, or 0 if unavailable
   if (command[0] == 'G' && command[1] == 'X' && parameter[0] == '9' && parameter[1] == 'F' && parameter[2] == 0) {
     float t = HAL_TEMP();
     if (!isnan(t)) { sprintF(reply, "%1.0f", t); *numericReply = false; } else { *numericReply = true; commandError = CE_0; }
@@ -216,7 +229,7 @@ void commandChannelInit() {
   #endif
   #ifdef SERIAL_D
     VF("MSG: Setup, start command channel D task (priority 5)... ");
-    handle = tasks.add(0, 0, true, 5, processCmdsD, "CmdD")) { VLF("success"); } else { VLF("FAILED!"); }
+    handle = tasks.add(0, 0, true, 5, processCmdsD, "CmdD");
     if (handle) { VLF("success"); } else { VLF("FAILED!"); }
     tasks.setPeriodMicros(handle, comPollRate);
   #endif
@@ -232,15 +245,27 @@ void commandChannelInit() {
     if (handle) { VLF("success"); } else { VLF("FAILED!"); }
     tasks.setPeriodMicros(handle, comPollRate);
   #endif
-  #ifdef SERIAL_SIP
-    VF("MSG: Setup, start command channel SIP task (priority 5)... ");
-    handle = tasks.add(0, 0, true, 5, processCmdsSIP, "CmdI");
-    if (handle) { VLF("success"); } else { VLF("FAILED!"); }
-    tasks.setPeriodMicros(handle, comPollRate);
-  #endif
   #ifdef SERIAL_PIP1
     VF("MSG: Setup, start command channel PIP1 task (priority 5)... ");
     handle = tasks.add(0, 0, true, 5, processCmdsPIP1, "Cmd1");
+    if (handle) { VLF("success"); } else { VLF("FAILED!"); }
+    tasks.setPeriodMicros(handle, comPollRate);
+  #endif
+  #ifdef SERIAL_PIP2
+    VF("MSG: Setup, start command channel PIP2 task (priority 5)... ");
+    handle = tasks.add(0, 0, true, 5, processCmdsPIP2, "Cmd2");
+    if (handle) { VLF("success"); } else { VLF("FAILED!"); }
+    tasks.setPeriodMicros(handle, comPollRate);
+  #endif
+  #ifdef SERIAL_PIP3
+    VF("MSG: Setup, start command channel PIP3 task (priority 5)... ");
+    handle = tasks.add(0, 0, true, 5, processCmdsPIP3, "Cmd3");
+    if (handle) { VLF("success"); } else { VLF("FAILED!"); }
+    tasks.setPeriodMicros(handle, comPollRate);
+  #endif
+  #ifdef SERIAL_SIP
+    VF("MSG: Setup, start command channel SIP task (priority 5)... ");
+    handle = tasks.add(0, 0, true, 5, processCmdsSIP, "CmdI");
     if (handle) { VLF("success"); } else { VLF("FAILED!"); }
     tasks.setPeriodMicros(handle, comPollRate);
   #endif

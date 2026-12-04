@@ -15,7 +15,7 @@ void pwmWrapper() { relay.pwm(); }
 void Relay::init() {
   bool hasGpioEx = false;
   for (int r = 1; r <= RELAYS_MAX; r++) {
-    pinModeEx(settings[r - 1].pin, OUTPUT);
+    pinModeEx2(settings[r - 1].pin, OUTPUT, settings[r - 1].defaultState == ON ? settings[r - 1].onState : !settings[r - 1].onState);
     if (settings[r - 1].defaultState == ON) on(r); else off(r);
     if (settings[r - 1].pin >= 0x200) hasGpioEx = true;
   }

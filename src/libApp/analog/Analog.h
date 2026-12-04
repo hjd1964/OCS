@@ -57,6 +57,8 @@
 
 class Analog {
   public:
+    Analog();
+
     // gets OCS analog input value
     // \param aSense OCS analog input number
     // \returns analog value between 0.0 and 1.0
@@ -64,12 +66,14 @@ class Analog {
 
     // get AC mains current using SCT-013 current transformer
     // \param aSense OCS analog input number
-    // \param freq one full wave is averaged per call
-    // \param sensitivity for scaling measured voltage to current in Amps
+    // \param freqHz mains frequency used to space the samples
+    // \param sensitivity current in Amps per volt RMS at the analog input
     // \returns current in Amps
     float readSct013(int aSense, float freqHz = 60.0, float sensitivity = 100.0);
 
   private:
+    float sct013Offset[ANALOG_MAX];
+
     volatile int pins[ANALOG_MAX] {
       ASENSE1_PIN,
       ASENSE2_PIN,
@@ -90,4 +94,5 @@ class Analog {
     };
 };
 
-extern Analog analog;
+// Numbered OCS inputs, separate from the shared pin-level ADC/PWM interface.
+extern Analog analogInputs;

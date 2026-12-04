@@ -109,13 +109,13 @@
       if (s.equals("on")) {
         relay.on(POWER_DEVICE1_RELAY);
         #if POWER_DEVICE1_MEMORY != OFF
-          nv.write(NV_POWER_DEVICE1, (uint8_t)1);
+          nv().kv().put("POWER_DEVICE1", (uint8_t)1);
         #endif
       } else
       if (s.equals("off")) {
         relay.off(POWER_DEVICE1_RELAY);
         #if POWER_DEVICE1_MEMORY != OFF
-          nv.write(NV_POWER_DEVICE1, (uint8_t)0);
+          nv().kv().put("POWER_DEVICE1", (uint8_t)0);
         #endif
       }
     #endif
@@ -125,13 +125,13 @@
       if (s.equals("on")) {
         relay.on(POWER_DEVICE2_RELAY);
         #if POWER_DEVICE2_MEMORY != OFF
-          nv.write(NV_POWER_DEVICE2, (uint8_t)1);
+          nv().kv().put("POWER_DEVICE2", (uint8_t)1);
         #endif
       } else
       if (s.equals("off")) {
         relay.off(POWER_DEVICE2_RELAY);
         #if POWER_DEVICE2_MEMORY != OFF
-          nv.write(NV_POWER_DEVICE2, (uint8_t)0);
+          nv().kv().put("POWER_DEVICE2", (uint8_t)0);
         #endif
       }
     #endif
@@ -141,13 +141,13 @@
       if (s.equals("on")) {
         relay.on(POWER_DEVICE3_RELAY);
         #if POWER_DEVICE3_MEMORY != OFF
-          nv.write(NV_POWER_DEVICE3, (uint8_t)1);
+          nv().kv().put("POWER_DEVICE3", (uint8_t)1);
         #endif
       } else
       if (s.equals("off")) {
         relay.off(POWER_DEVICE3_RELAY);
         #if POWER_DEVICE3_MEMORY != OFF
-          nv.write(NV_POWER_DEVICE3, (uint8_t)0);
+          nv().kv().put("POWER_DEVICE3", (uint8_t)0);
         #endif
       }
     #endif
@@ -157,13 +157,13 @@
       if (s.equals("on")) {
         relay.on(POWER_DEVICE4_RELAY);
         #if POWER_DEVICE4_MEMORY != OFF
-          nv.write(NV_POWER_DEVICE4, (uint8_t)1);
+          nv().kv().put("POWER_DEVICE4", (uint8_t)1);
         #endif
       } else
       if (s.equals("off")) {
         relay.off(POWER_DEVICE4_RELAY);
         #if POWER_DEVICE4_MEMORY != OFF
-          nv.write(NV_POWER_DEVICE4, (uint8_t)0);
+          nv().kv().put("POWER_DEVICE4", (uint8_t)0);
         #endif
       }
     #endif
@@ -173,13 +173,13 @@
       if (s.equals("on")) {
         relay.on(POWER_DEVICE5_RELAY);
         #if POWER_DEVICE5_MEMORY != OFF
-          nv.write(NV_POWER_DEVICE5, (uint8_t)1);
+          nv().kv().put("POWER_DEVICE5", (uint8_t)1);
         #endif
       } else
       if (s.equals("off")) {
         relay.off(POWER_DEVICE5_RELAY);
         #if POWER_DEVICE5_MEMORY != OFF
-          nv.write(NV_POWER_DEVICE5, (uint8_t)0);
+          nv().kv().put("POWER_DEVICE5", (uint8_t)0);
         #endif
       }
     #endif
@@ -189,13 +189,13 @@
       if (s.equals("on")) {
         relay.on(POWER_DEVICE6_RELAY);
         #if POWER_DEVICE6_MEMORY != OFF
-          nv.write(NV_POWER_DEVICE6, (uint8_t)1);
+          nv().kv().put("POWER_DEVICE6", (uint8_t)1);
         #endif
       } else
       if (s.equals("off")) {
         relay.off(POWER_DEVICE6_RELAY);
         #if POWER_DEVICE6_MEMORY != OFF
-          nv.write(NV_POWER_DEVICE6, (uint8_t)0);
+          nv().kv().put("POWER_DEVICE6", (uint8_t)0);
         #endif
       }
     #endif

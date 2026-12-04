@@ -44,48 +44,50 @@
     sprintf_P(temp, htmlInnerStatusTime, temp2, temp1);
     www.sendContent(temp);
 
-    sprintf(temp1, "%08lu", (unsigned long)((now() - startupTime)/60));
+    time_t upTime = now();
+    upTime = startupTime != 0 && upTime >= startupTime ? upTime - startupTime : 0;
+    sprintf(temp1, "%08lu", (unsigned long)(upTime/60));
     sprintf_P(temp, htmlInnerStatusUpTime, temp1);
     www.sendContent(temp);
 
     #if STAT_MAINS_SENSE != OFF
-      if (sense.isOn(STAT_MAINS_SENSE)) strcpy(temp1, L_ON); else strcpy(temp1, L_OFF); 
+      if (sense.isOn(STAT_MAINS_SENSE)) sstrcpy(temp1, L_ON); else sstrcpy(temp1, L_OFF);
       sprintf_P(temp, htmlInnerStatusMains, temp1);
       www.sendContent(temp);
     #endif
 
     #if STAT_MAINS_CURRENT_ANALOG != OFF
-      getStatusMainsStr(STAT_MAINS_ANALOG_TO_CURRENT(analog.read(STAT_MAINS_CURRENT_ANALOG)), temp1);
+      getStatusMainsStr(STAT_MAINS_ANALOG_TO_CURRENT(analogInputs.read(STAT_MAINS_CURRENT_ANALOG)), temp1);
       sprintf_P(temp, htmlInnerStatusMainsA, temp1);
       www.sendContent(temp);
     #endif
 
     #if STAT_MAINS_AUX_CURRENT_ANALOG != OFF
-      getStatusMainsStr(STAT_MAINS_ANALOG_TO_CURRENT(analog.read(STAT_MAINS_AUX_CURRENT_ANALOG)), temp1);
+      getStatusMainsStr(STAT_MAINS_ANALOG_TO_CURRENT(analogInputs.read(STAT_MAINS_AUX_CURRENT_ANALOG)), temp1);
       sprintf_P(temp, htmlInnerStatusAuxA, temp1);
       www.sendContent(temp);
     #endif
 
     #if STAT_DC_VOLTAGE_ANALOG != OFF
-      getStatusVoltsStr(STAT_DC_ANALOG_TO_VOLTAGE(analog.read(STAT_DC_VOLTAGE_ANALOG)), temp1);
+      getStatusVoltsStr(STAT_DC_ANALOG_TO_VOLTAGE(analogInputs.read(STAT_DC_VOLTAGE_ANALOG)), temp1);
       sprintf_P(temp, htmlInnerStatusDC, temp1);
       www.sendContent(temp);
     #endif
 
     #if STAT_DC_CURRENT_ANALOG != OFF
-      getStatusAmpsStr(STAT_DC_ANALOG_TO_CURRENT(analog.read(STAT_DC_CURRENT_ANALOG)), temp1);
+      getStatusAmpsStr(STAT_DC_ANALOG_TO_CURRENT(analogInputs.read(STAT_DC_CURRENT_ANALOG)), temp1);
       sprintf_P(temp, htmlInnerStatusDCA, temp1);
       www.sendContent(temp);
     #endif
 
     #if STAT_BATTERY_VOLTAGE_ANALOG != OFF
-      getStatusVoltsStr(STAT_DC_ANALOG_TO_VOLTAGE(analog.read(STAT_BATTERY_VOLTAGE_ANALOG)), temp1);
+      getStatusVoltsStr(STAT_DC_ANALOG_TO_VOLTAGE(analogInputs.read(STAT_BATTERY_VOLTAGE_ANALOG)), temp1);
       sprintf_P(temp, htmlInnerStatusBat, temp1);
       www.sendContent(temp);
     #endif
 
     #if STAT_BATTERY_CURRENT_ANALOG != OFF
-      getStatusAmpsStr(STAT_DC_ANALOG_TO_CURRENT(analog.read(STAT_BATTERY_CURRENT_ANALOG)), temp1);
+      getStatusAmpsStr(STAT_DC_ANALOG_TO_CURRENT(analogInputs.read(STAT_BATTERY_CURRENT_ANALOG)), temp1);
       sprintf_P(temp, htmlInnerStatusBatA, temp1);
       www.sendContent(temp);
     #endif
@@ -119,41 +121,43 @@
     sprintf(temp, "%02d:%02d:%02d", hour(t), minute(t), second(t));
     www.sendContent("stat_time|"); www.sendContent(temp); www.sendContent("\n");
 
-    sprintf(temp, "%08lu", (unsigned long)((now() - startupTime)/60));
+    time_t upTime = now();
+    upTime = startupTime != 0 && upTime >= startupTime ? upTime - startupTime : 0;
+    sprintf(temp, "%08lu", (unsigned long)(upTime/60));
     www.sendContent("stat_upTime|"); www.sendContent(temp); www.sendContent("\n");
 
     #if STAT_MAINS_SENSE != OFF
-      if (sense.isOn(STAT_MAINS_SENSE)) strcpy(temp, L_ON); else strcpy(temp, L_OFF);
+      if (sense.isOn(STAT_MAINS_SENSE)) sstrcpy(temp, L_ON); else sstrcpy(temp, L_OFF);
       www.sendContent("stat_mains|"); www.sendContent(temp); www.sendContent("\n");
     #endif
 
     #if STAT_MAINS_CURRENT_ANALOG != OFF
-      getStatusMainsStr(STAT_MAINS_ANALOG_TO_CURRENT(analog.read(STAT_MAINS_CURRENT_ANALOG)), temp);
+      getStatusMainsStr(STAT_MAINS_ANALOG_TO_CURRENT(analogInputs.read(STAT_MAINS_CURRENT_ANALOG)), temp);
       www.sendContent("stat_mains_A|"); www.sendContent(temp); www.sendContent("\n");
     #endif
 
     #if STAT_MAINS_AUX_CURRENT_ANALOG != OFF
-      getStatusMainsStr(STAT_MAINS_ANALOG_TO_CURRENT(analog.read(STAT_MAINS_AUX_CURRENT_ANALOG)), temp);
+      getStatusMainsStr(STAT_MAINS_ANALOG_TO_CURRENT(analogInputs.read(STAT_MAINS_AUX_CURRENT_ANALOG)), temp);
       www.sendContent("stat_aux_A|"); www.sendContent(temp); www.sendContent("\n");
     #endif
 
     #if STAT_DC_VOLTAGE_ANALOG != OFF
-      getStatusVoltsStr(STAT_DC_ANALOG_TO_VOLTAGE(analog.read(STAT_DC_VOLTAGE_ANALOG)), temp);
+      getStatusVoltsStr(STAT_DC_ANALOG_TO_VOLTAGE(analogInputs.read(STAT_DC_VOLTAGE_ANALOG)), temp);
       www.sendContent("stat_dc_V|"); www.sendContent(temp); www.sendContent("\n");
     #endif
 
     #if STAT_DC_CURRENT_ANALOG != OFF
-      getStatusAmpsStr(STAT_DC_ANALOG_TO_CURRENT(analog.read(STAT_DC_CURRENT_ANALOG)), temp);
+      getStatusAmpsStr(STAT_DC_ANALOG_TO_CURRENT(analogInputs.read(STAT_DC_CURRENT_ANALOG)), temp);
       www.sendContent("stat_dc_A|"); www.sendContent(temp); www.sendContent("\n");
     #endif
 
     #if STAT_BATTERY_VOLTAGE_ANALOG != OFF
-      getStatusVoltsStr(STAT_DC_ANALOG_TO_VOLTAGE(analog.read(STAT_BATTERY_VOLTAGE_ANALOG)), temp);
+      getStatusVoltsStr(STAT_DC_ANALOG_TO_VOLTAGE(analogInputs.read(STAT_BATTERY_VOLTAGE_ANALOG)), temp);
       www.sendContent("stat_bat_V|"); www.sendContent(temp); www.sendContent("\n");
     #endif
 
     #if STAT_BATTERY_CURRENT_ANALOG != OFF
-      getStatusAmpsStr(STAT_DC_ANALOG_TO_CURRENT(analog.read(STAT_BATTERY_CURRENT_ANALOG)), temp1)
+      getStatusAmpsStr(STAT_DC_ANALOG_TO_CURRENT(analogInputs.read(STAT_BATTERY_CURRENT_ANALOG)), temp);
       www.sendContent("stat_bat_A|"); www.sendContent(temp); www.sendContent("\n");
     #endif
 
@@ -163,7 +167,7 @@
     #endif
 
     #if WEATHER_RAIN != OFF || WEATHER_CLOUD_CVR != OFF || WEATHER_WIND_SPD != OFF || STAT_MAINS_SENSE != OFF
-      if (safety.isSafe()) strcpy(temp, L_SAFE); else strcpy_P(temp, htmlStringUnSafe);
+      if (safety.isSafe()) sstrcpy(temp, L_SAFE); else strcpy_P(temp, htmlStringUnSafe);
       www.sendContent("stat_safe|"); www.sendContent(temp); www.sendContent("\n");
     #endif
   }
@@ -186,16 +190,12 @@
 
   time_t getStatusDateTimeAndUnitStr(char *temp) {
     time_t t = now();
-    t += timeZone*SECS_PER_HOUR;  // convert to UTC
+    t += timeZone*SECS_PER_HOUR;  // convert to local standard time
 
     strcpy(temp, L_STD_TIME);
     #if TIME_DISPLAY == UT1
+      t = now();
       strcpy(temp, L_UT1_TIME);
-    #elif TIME_DISPLAY == DST
-      if (isDst(year(t),month(t),day(t),hour(t),TIME_ZONE)) {
-        t = now() + SECS_PER_HOUR;  // +1 hour, Daylight Time
-        strcpy(temp,L_DST_TIME);
-      } else t = now();
     #endif
     return t;
   }

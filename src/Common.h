@@ -15,10 +15,20 @@
 
 #include "lib/convert/Convert.h"
 
+#if STAT != OFF || POWER != OFF || LIGHT != OFF || WEATHER != OFF || THERMOSTAT != OFF || ROOF != OFF || DOME != OFF
+  #define WEB_SERVER_DEFAULT_INSTANCE ON
+#else
+  #define WEB_SERVER_DEFAULT_INSTANCE OFF
+#endif
+
 #if OPERATIONAL_MODE != OFF
-  // optional (but expected to be present) web-server
-  #define WEB_SERVER                    ON         // for website at port 80
-  #define SD_CARD                       ON         // enable the webserver SD_CARD support
+  // The website and Alpaca share HTTP server support, but own separate servers.
+  #if WEB_SERVER_DEFAULT_INSTANCE == ON || ASCOM_ALPACA_SERVER == ON
+    #define WEB_SERVER ON
+  #else
+    #define WEB_SERVER OFF
+  #endif
+  #define SD_CARD                       ON         // filesystem support for logging and website files
 #endif
 
 #include "lib/ethernet/EthernetManager.h"
@@ -31,11 +41,11 @@
   #ifdef ESP32
     #include <FS.h>
     #include <FFat.h>
-    #define FS FFat
+    #define FileSystem FFat
     #define FS_PREFIX "/"
   #else
     #include <SD.h>
-    #define FS SD
+    #define FileSystem SD
     #define FS_PREFIX ""
   #endif
 #endif
@@ -43,10 +53,6 @@
 extern bool hasFileSystem;
 
 extern char ocsVersion[10];
-
-#if STAT != OFF || POWER != OFF || LIGHT != OFF || WEATHER != OFF || THERMOSTAT != OFF || ROOF != OFF || DOME != OFF
-  #define WWW_SERVER ON
-#endif
 
 #if STAT_MAINS_SENSE != OFF || STAT_MAINS_CURRENT_ANALOG != OFF || STAT_MAINS_AUX_CURRENT_ANALOG || \
     STAT_DC_VOLTAGE_ANALOG != OFF || STAT_DC_CURRENT_ANALOG != OFF || STAT_BATTERY_VOLTAGE_ANALOG || \

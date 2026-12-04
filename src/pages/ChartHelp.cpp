@@ -45,8 +45,8 @@
     }
     sprintf(fileName, FS_PREFIX "L%02d%02d%02d.TXT", year(t) - 2000, month(t), day(t));
 
-    if (WATCHDOG_DURING_SD == OFF) { watchdog.disable(); }
-    File dataFile = FS.open(fileName, FILE_READ);
+    if (WATCHDOG != OFF && WATCHDOG_DURING_SD == OFF) { watchdog.disable(); }
+    File dataFile = FileSystem.open(fileName, FILE_READ);
     if (dataFile) {
       V("MSG: makeChartJs, open log file "); V(fileName); V(" for "); V(chartId); V(" at record "); V(rec); V(" of "); VL(LOG_RECORDS_PER_DAY);
       //                            12
@@ -56,25 +56,25 @@
           recOffset = rec + i*hours;
           t += 24L*60L*60L;
           sprintf(fileName, FS_PREFIX "L%02d%02d%02d.TXT", year(t) - 2000, month(t), day(t));
-          dataFile = FS.open(fileName, FILE_READ);
+          dataFile = FileSystem.open(fileName, FILE_READ);
           if (!dataFile) break;
 
           V("MSG: makeChartJs, next log file "); V(fileName); V(" for "); V(chartId); V(" at record "); V(rec); V(" of "); VL(LOG_RECORDS_PER_DAY);
         }
-        dataFile.seek(((rec + i*hours) - recOffset)*80L);
-
-        dataFile.read((unsigned char*)logText, 80);
+        if (!dataFile.seek(((rec + i*hours) - recOffset)*80L)) continue;
+        if (dataFile.read((unsigned char*)logText, 80) != 80) continue;
 
         logText[abs(logColumn) + colWidth] = 0;
         int j = abs(logColumn);
         while (logText[j] == ' ' && logText[j] != 0) j++;
-        strcpy(logItemText, (char*)&(logText[j]));
+        sstrcpy(logItemText, (char*)&(logText[j]));
         if (logItemText[0] != 0) {
-          float f = atof(logItemText);
+          double f;
+          if (!convert.atof2(logItemText, &f)) f = NAN;
           if (logColumn == -8)  f = f*(9.0/5.0) + 32.0; // temperature C to F
           if (logColumn == -39) f = f*0.621371;         // wind kph to mph
           if (logColumn == -26) f = f*0.02953;          // pressure in inches
-          if (isnan(f))         f = rangeMax;           // handle bad/no data
+          if (!isfinite(f))     f = rangeMax;           // handle bad/no data
           if (logColumn == -26) dtostrf(f, 1, 3, logItemText); else dtostrf(f, 1, 1, logItemText);
 
           if (hours >= 4) unitsDivisor = 3600.0F; else unitsDivisor = 60.0F;
@@ -89,7 +89,7 @@
     } else {
       V("MSG: makeChartJs, opening log file "); V(fileName); VLF(" failed!");
     }
-    if (WATCHDOG_DURING_SD == OFF) { watchdog.enable(8); }
+    if (WATCHDOG != OFF && WATCHDOG_DURING_SD == OFF) { watchdog.enable(8); }
     
     sprintf_P(temp, html_script_chartJs_C, rangeMax, rangeMin, rangeStep);
     www.sendContent(temp);
@@ -135,8 +135,8 @@
     }
     sprintf(fileName, FS_PREFIX "L%02d%02d%02d.TXT", year(t) - 2000, month(t), day(t));
 
-    if (WATCHDOG_DURING_SD == OFF) { watchdog.disable(); }
-    File dataFile = FS.open(fileName, FILE_READ);
+    if (WATCHDOG != OFF && WATCHDOG_DURING_SD == OFF) { watchdog.disable(); }
+    File dataFile = FileSystem.open(fileName, FILE_READ);
     if (dataFile) {
       V("MSG: makeChartJs2, open log file "); V(fileName); V(" for "); V(chartId); V(" at record "); V(rec); V(" of "); VL(LOG_RECORDS_PER_DAY);
       
@@ -146,25 +146,25 @@
           recOffset = rec + i*hours;
           t += 24L*60L*60L;
           sprintf(fileName, FS_PREFIX "L%02d%02d%02d.TXT", year(t) - 2000, month(t), day(t));
-          dataFile = FS.open(fileName, FILE_READ);
+          dataFile = FileSystem.open(fileName, FILE_READ);
           if (!dataFile) break;
 
           V("MSG: makeChartJs2, next log file "); V(fileName); V(" for "); V(chartId); V(" at record "); V(rec); V(" of "); VL(LOG_RECORDS_PER_DAY);
         }
-        dataFile.seek(((rec + i*hours) - recOffset)*80L);
-
-        dataFile.read((unsigned char*)logText, 80);
+        if (!dataFile.seek(((rec + i*hours) - recOffset)*80L)) continue;
+        if (dataFile.read((unsigned char*)logText, 80) != 80) continue;
 
         logText[abs(logColumn) + colWidth] = 0;
         int j = abs(logColumn);
         while (logText[j] == ' ' && logText[j] != 0) j++;
-        strcpy(logItemText, (char*)&(logText[j]));
+        sstrcpy(logItemText, (char*)&(logText[j]));
         if (logItemText[0] != 0) {
-          float f = atof(logItemText);
+          double f;
+          if (!convert.atof2(logItemText, &f)) f = NAN;
           if (logColumn == -8)  f = f*(9.0/5.0) + 32.0; // temperature C to F
           if (logColumn == -39) f = f*0.621371;         // wind kph to mph
           if (logColumn == -26) f = f*0.02953;          // pressure in inches
-          if (isnan(f))         f = rangeMax;           // handle bad/no data
+          if (!isfinite(f))     f = rangeMax;           // handle bad/no data
           if (logColumn == -26) dtostrf(f, 1, 3, logItemText); else dtostrf(f, 1, 1, logItemText);
 
           if (hours >= 4) unitsDivisor = 3600.0F; else unitsDivisor = 60.0F;
@@ -179,7 +179,7 @@
     } else {
       V("MSG: makeChartJs2, opening log file "); V(fileName); VLF(" failed!");
     }
-    if (WATCHDOG_DURING_SD == OFF) { watchdog.enable(8); }
+    if (WATCHDOG != OFF && WATCHDOG_DURING_SD == OFF) { watchdog.enable(8); }
     
     // Send the closing for first dataset and open second dataset for threshold
     www.sendContent(F("]},{label:'"));

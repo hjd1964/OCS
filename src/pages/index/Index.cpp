@@ -1,7 +1,6 @@
 // index ----------------------------------------------------------------------
 #include "Index.h"
-#define WEB_SERVER ON
-#if WEB_SERVER == ON
+#if WEB_SERVER_DEFAULT_INSTANCE == ON
   #include "StatusTile.h"
   #include "WeatherTile.h"
   #include "PowerTile.h"
@@ -109,7 +108,7 @@
 
   void indexAjax() {
     www.setContentLength(CONTENT_LENGTH_UNKNOWN);
-    www.sendHeader("Cache-Control", "no-store");
+    www.sendHeader("Cache-Control", "no-cache");
     www.send(200, "text/plain", String());
 
     #if STAT == ON
@@ -139,7 +138,7 @@
 
   void indexAjaxGet() {
     www.setContentLength(CONTENT_LENGTH_UNKNOWN);
-    www.sendHeader("Cache-Control", "no-store");
+    www.sendHeader("Cache-Control", "no-cache");
     www.send(200, "text/plain", String());
 
     #if POWER == ON

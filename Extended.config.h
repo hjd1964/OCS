@@ -23,7 +23,7 @@
 #define DEBUG_CONNECT_CHECK           OFF //    OFF, ON to enable debug code for connection checks.                           Infreq
 #define DEBUG_SD                      OFF //    OFF, ON to enable debug code for the SD card support, use VERBOSE for all.    Infreq
 #define DEBUG_WEBSERVER               OFF //    OFF, ON to enable debug code for the webserver.                               Infreq
-#define DEBUG_CMDSERVER               OFF //    OFF, ON to enable debug code for the command server on port 9999.             Infreq
+#define DEBUG_CMDSERVER               OFF //    OFF, ON to enable debug code for the IP command servers.                      Infreq
 
 #define SERIAL_DEBUG               Serial // Serial, Use any h/w serial port. Serial1 or Serial2, etc. as supported.          Option
 #define SERIAL_DEBUG_BAUD            9600 //   9600, n. Where n=9600,19200,57600,115200 (common baud rates.)                  Option
@@ -34,6 +34,10 @@
 // Warning --->                           //         ***     OR TWO THEN SET THIS OPTION TO OFF AND UPLOAD AGAIN.      ***
                                           //         ***     LEAVING THIS OPTION ENABLED CAN CAUSE EXCESSIVE NV        ***
                                           //         ***     WEAR AND DAMAGE THE MICROCONTROLLER NV SUBSYSTEM !!!      ***
+
+// GPS TIME SETTINGS ---------------------------------------------------------------------------------------------------------------
+#define GPS_TIMEOUT_MINUTES            10 //     10, n. Minutes to acquire GPS time; 0 waits indefinitely.                    Adjust
+#define GPS_MIN_WAIT_MINUTES            2 //      2, n. Minutes of stabilization after a valid fix; 0 disables the wait.      Adjust
 
 // NETWORK SETTINGS ----------------------------------------------------------------------------------------------------------------
 

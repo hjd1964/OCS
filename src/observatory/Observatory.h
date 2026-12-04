@@ -10,11 +10,11 @@
 #include "../libApp/commands/ProcessCmds.h"
 
 typedef struct InitError {
-  uint8_t nv:1;       // NV data size/structure error (disables writes to NV)
+  uint8_t nv:1;       // NV initialization or settings read/write error
   uint8_t value:1;    // invalid value error
   uint8_t driver:1;   // the stepper driver wasn't detected properly (TMC SPI drivers only)
   uint8_t weather:1;  // the weather source (BME280, etc.) was not found
-  uint8_t tls:1;      // the time location source (DS3231, GPS, etc.) was not found
+  uint8_t tls:1;      // time/location source unavailable or time invalid
 } InitError;
 
 extern InitError initError;
@@ -37,14 +37,22 @@ class Observatory {
     bool command(char reply[], char command[], char parameter[], bool *supressFrame, bool *numericReply, CommandError *commandError);
 
     void connectionCheck();
+    #if TIME_LOCATION_SOURCE == GPS
+      void gpsCheck();
+    #endif
     void poll();
     inline static void lockup() { while (true) {};}
 
   private:
     Firmware firmware;
     bool fastNTPSync = false;
+    bool roofButtonHandled = false;
     IPAddress connectCheckIP = IPAddress CONNECT_CHECK_IP;
     TimeLocationSource *tls;
+    #if TIME_LOCATION_SOURCE == GPS
+      bool gpsActive = false;
+      unsigned long updateTimeoutTime = 0;
+    #endif
 };
 
 extern Observatory observatory;

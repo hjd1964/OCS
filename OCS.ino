@@ -48,6 +48,8 @@
 #include "src/lib/watchdog/Watchdog.h"
 #include "src/lib/nv/Nv.h"
 #include "src/lib/sense/Sense.h"
+#include "src/lib/analog/Analog.h"
+#include "src/lib/gpioEx/GpioEx.h"
 
 #include "src/Validate.h"
 
@@ -61,10 +63,6 @@ char ocsVersion[10];
 #if DEBUG == PROFILER
   extern void profiler();
 #endif
-
-void systemServices() {
-  nv.poll();
-}
 
 void sensesPoll() {
   sense.poll();
@@ -87,8 +85,9 @@ void setup() {
   VLF("MSG: Setup, HAL initalize");
   HAL_INIT();
   WIRE_INIT();
+  analog.begin();
 
-  nv.init();
+  if (!nv().init()) { DLF("ERR: Setup, NV device not found!"); }
   delay(2000);
 
   // start any file system
@@ -101,15 +100,15 @@ void setup() {
 
   #if WEATHER_CHARTS == ON
     #ifdef ESP32
-      hasFileSystem = FS.begin(true);
+      hasFileSystem = FileSystem.begin(true);
 
       if (hasFileSystem) {
         VF("MSG: Setup, FatFS ");
-        File dataFile = FS.open(FS_PREFIX "Chart.js", FILE_READ);
+        File dataFile = FileSystem.open(FS_PREFIX "Chart.js", FILE_READ);
 
         if (!dataFile) {
           VLF("didn't find Chart.js");
-          File dataFile = FS.open(FS_PREFIX "Chart.js", FILE_WRITE);
+          File dataFile = FileSystem.open(FS_PREFIX "Chart.js", FILE_WRITE);
           if (dataFile) {
             VLF("MSG: Setup, writing FatFS Chart.js data");
             dataFile.print(ChartJS);
@@ -120,17 +119,16 @@ void setup() {
           dataFile.close();
         }
 
-        FS.end();
+        FileSystem.end();
       } else { DLF("ERR: Setup, error opening FatFS"); }
 
-      hasFileSystem = FS.begin();
+      hasFileSystem = FileSystem.begin();
     #else
       #if defined(SDCARD_CS_PIN) && SDCARD_CS_PIN != OFF
         #if SD_CARD == ON
-          hasFileSystem = FS.begin(SDCARD_CS_PIN);
+          hasFileSystem = FileSystem.begin(SDCARD_CS_PIN);
         #else
-          pinMode(SDCARD_CS_PIN, OUTPUT);
-          digitalWrite(SDCARD_CS_PIN, HIGH);
+          pinModeEx2(SDCARD_CS_PIN, OUTPUT, HIGH);
         #endif
       #endif
     #endif
@@ -142,12 +140,6 @@ void setup() {
     }
   #endif
 
-  // start system service task
-  VF("MSG: Setup, start system service task (rate 10ms priority 7)... ");
-  // add task for system services, runs at 10ms intervals so commiting 1KB of NV takes about 10 seconds
-  // the cache is scanned (for writing) at 2000 bytes/second but can be slower while reading data into the cache at startup
-  if (tasks.add(10, 0, true, 7, systemServices, "SysSvcs")) { VLF("success"); } else { VLF("FAILED!"); }
-
   // start input sense monitor task
   VF("MSG: Setup, start input sense monitor task (rate 1ms priority 7)... ");
   if (tasks.add(10, 0, true, 7, sensesPoll, "Sensors")) { VLF("success"); } else { VLF("FAILED!"); }
@@ -157,11 +149,21 @@ void setup() {
 
   // start the IP command channels
   #if OPERATIONAL_MODE != OFF
-    #if SERIAL_SERVER == STANDARD || SERIAL_SERVER == BOTH
-      SERIAL_SIP.begin(9999, 2L*1000L);
+    #ifdef SERIAL_SIP
+      SERIAL_SIP.begin(9999, 120L*1000L, true);
     #endif
-    #if SERIAL_SERVER == PERSISTANT || SERIAL_SERVER == BOTH
-      SERIAL_PIP1.begin(9998, 120L*1000L, true);
+    #ifdef SERIAL_PIP1
+      #if OPERATIONAL_MODE == WIFI
+        SERIAL_PIP1.begin(9996, 120L*1000L, true);
+      #else
+        SERIAL_PIP1.begin(9998, 120L*1000L, true);
+      #endif
+    #endif
+    #ifdef SERIAL_PIP2
+      SERIAL_PIP2.begin(9997, 120L*1000L, true);
+    #endif
+    #ifdef SERIAL_PIP3
+      SERIAL_PIP3.begin(9998, 120L*1000L, true);
     #endif
   #endif
 

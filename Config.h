@@ -21,7 +21,7 @@
 #define HOST_NAME                   "OCS" //  "OCS", This devices name up to 16 chars.                                        Adjust
 
 // PINMAP --------------------------------------------------------------------------------------------------------------------------
-#define PINMAP                        OFF //    OFF, Choose from: LEGACY, OCS1, OCS2, OCS3, OCS4, OCS_ESP1, OCS_ESP2.        <-Req'd
+#define PINMAP                        OFF //    OFF, LEGACY, OCS1, OCS2, OCS3, OCS4, OCS_ESP1, OCS_ESP2, W5500_EVB_PICO. <-Req'd
                                           //         Other boards/more info. in /src/Constants.h
 
 // SERIAL PORT COMMAND CHANNELS ----------------------------------------------------------------------------------------------------
@@ -48,9 +48,17 @@
 #define CONNECT_CHECK_IP   {13,226,22,41} //         Default is Arduino.cc. Needs ETHERNET_RESET_PIN and/or WATCHDOG to reset.
 #define CONNECT_FAIL_WATCHDOG         OFF //    OFF, ON to stop all processing and trigger the watchdog reset.                Option
 
+// ALPACA UUIDs (must be unique) ---------------------------------------------------------------------------------------------------
+#define ALPACA_ID_SAFETY  "4ba587e4-3530-45d6-b057-fb2e639b0be9"
+#define ALPACA_ID_WEATHER "42865d9a-8ea6-4fa7-b371-a90f44481998"
+#define ALPACA_ID_SWITCH  "688e6fe6-b754-4791-a462-63c5ab3b747d"
+#define ALPACA_ID_DOME    "ddcf4d81-9095-4a9e-9e88-15e049473124"
+
 // TIME SETTINGS -------------------------------------------------------------------------------------------------------------------
 #define TIME_LOCATION_SOURCE          NTP //    NTP, Network Time Protocol w/IP address settings below, or DS3231 (I2C),      Adjust
-                                          //         SD3031 (I2C), DS3234 (SPI), TEENSY.
+                                          //         SD3031 (I2C), DS3234 (SPI), TEENSY, or GPS (NMEA serial receiver).
+#define SERIAL_GPS                    OFF //    OFF, Serial1, Serial2, etc. Dedicated GPS receiver serial port.              Option
+#define SERIAL_GPS_BAUD              9600 //   9600, n. Set to the GPS receiver's NMEA baud rate.                             Adjust
 #define TIME_NTP_IP         {129,6,15,28} // ...6,15,28}, time-a-g.nist.gov at 129,6,15,28 or 129,6,15,29, 129,6,15,30, etc.  Option
 #define TIME_ZONE                      -5 //     -5, Time Zone (US Eastern Standard Time in this case.)                      <-Req'd
 #define TIME_DISPLAY                  STD //    STD, Display Standard Time, UT1 to display Universal Time.                    Adjust
@@ -65,7 +73,7 @@
 
 // Converts the analog measure (range 0 to 1.0) to Amps
 #define STAT_MAINS_ANALOG_TO_CURRENT(x) (x*NAN)
-// Converts the analog measure (range 0 to 1.0) to Amps or use a SCT-013 with (analog.readSct013(aSense, freqHz, sensitivity))
+// Converts the analog measure (range 0 to 1.0) to Amps or use a SCT-013 with (analogInputs.readSct013(aSense, freqHz, sensitivity))
 
 #define STAT_DC_VOLTAGE_ANALOG        OFF //    OFF, n. Where n=1..16 (Analog#) measure/display 12VDC power supply voltage.   Option
 #define STAT_DC_CURRENT_ANALOG        OFF //    OFF, n. Where n=1..16 (Analog#) measure/display 12VDC power supply current.   Option
@@ -158,6 +166,8 @@
 #define WEATHER_SKY_QUAL              OFF //    OFF, ON for measuring sky quality (darkness in magnitudes per sq arc-sec.)    Option
 
 // WEATHER SENSORS ----------------------
+#define WEATHER_SENSOR_TIMEOUT       120 //    120, n. Where n=1..3600 seconds before a stale reading becomes unavailable.  Adjust
+
 #define WEATHER_SENSOR_TPH_BME280     OFF //    OFF, 0x76 or 0x77 (I2C Address) to enable. Temperature, pressure, humidity.   Option
 
 #define WEATHER_SENSOR_TP_BMP280      OFF //    OFF, 0x76 or 0x77 (I2C Address) to enable. Temperature, pressure.             Option
@@ -203,6 +213,8 @@
 #define HUMIDITY_WITH_ROOF_OPEN       OFF //    OFF, ON Dehumidify control whilst roof is open.                               Option
 
 // THERMOSTAT SENSORS -------------------
+#define THERMOSTAT_SENSOR_TIMEOUT     120 //    120, n. Where n=1..3600 seconds before a stale reading becomes unavailable.  Adjust
+
 #define THERMOSTAT_SENSOR_TPH_BME280  OFF //    OFF, 0x76 or 0x77 (I2C Address) to enable. Temperature, pressure, humidity.   Option
 
 #define THERMOSTAT_SENSOR_TP_BMP280   OFF //    OFF, 0x76 or 0x77 (I2C Address) to enable. Temperature, pressure.             Option
@@ -246,6 +258,7 @@
 
 #define ROOF_LIMIT_OPENED_SENSE       OFF //    OFF, n. Where n=1..8 (Sense#) Roof open limit switch (OPEN when ON.)          Option
 #define ROOF_LIMIT_CLOSED_SENSE       OFF //    OFF, n. Where n=1..8 (Sense#) Roof closed limit switch (CLOSED when ON.)      Option
+                                          //         Both roof limit inputs must use native MCU pins, not GpioEx pins.
 #define ROOF_LIMIT_SENSE_FAIL_TIME      6 //      6, n. Where n=1..60 (seconds) Time to limit switch disengage failure error. Infreq
 #define ROOF_INTERLOCK_SENSE          OFF //    OFF, n. Where n=1..8 (Sense#) Roof safety interlock, motion allowed when ON.  Option
 #define ROOF_INTERLOCK_PRE_MOVE_TIME  1.5 //    1.5, n. Where n=1..10 (seconds) For roof open interlock sense.                Infreq
@@ -259,10 +272,17 @@
 
 #define DOME_SHUTTER_LOCK             OFF //    OFF, ON to disable dome motion unless shutter is open.                        Option
 
-// Usually this will be a GENERIC stepper driver or a servo SERVO_PE (Phase/Enable) or SERVO_EE (Enable/Enable)
+// Usually GENERIC step/dir, TMC2240 (SPI), or a servo SERVO_PE (Phase/Enable) or SERVO_EE (Enable/Enable)
 #define AXIS1_DRIVER_MODEL            OFF //    OFF, Enter driver model (above) to activate the dome Azimuth axis.            Option
 #define AXIS1_DRIVER_MICROSTEPS       OFF //    OFF, n. Microstep mode when tracking.                                         Option
 #define AXIS1_DRIVER_STATUS           OFF //    OFF, ON, HIGH, or LOW.  For driver status info/fault detection.               Option
+
+// for TMC2240 (SPI), currents are peak mA; OFF selects the defaults described below:
+#define AXIS1_DRIVER_IRUN             OFF //    OFF, Default 300 mA. Set for the motor and module cooling.                    Adjust
+#define AXIS1_DRIVER_IHOLD            OFF //    OFF, Default half IRUN. Current when stopped.                                Adjust
+#define AXIS1_DRIVER_IGOTO            OFF //    OFF, Default IRUN. Current during goto.                                     Adjust
+#define AXIS1_DRIVER_DECAY            OFF //    OFF, Default STEALTHCHOP. SPREADCYCLE is also supported.                       Option
+#define AXIS1_DRIVER_DECAY_GOTO       OFF //    OFF, Default SPREADCYCLE. STEALTHCHOP is also supported.                       Option
 
 // for SERVO_PE and SERVO_EE driver models, encoder and PID settings:
 #define AXIS1_ENCODER                 OFF //    OFF, AB, CW_CCW, PULSE_DIR, PULSE_ONLY, SERIAL_BRIDGE.                        Option
@@ -292,6 +312,13 @@
 #define AXIS2_DRIVER_MODEL            OFF //    OFF, Enter driver model to activate the (optional) dome Altitude axis.        Option
 #define AXIS2_DRIVER_MICROSTEPS       OFF //    OFF, n. Microstep mode when tracking.                                         Option
 #define AXIS2_DRIVER_STATUS           OFF //    OFF, ON, HIGH, or LOW.  For driver status info/fault detection.               Option
+
+// for TMC2240 (SPI), using the same current units and defaults as axis 1:
+#define AXIS2_DRIVER_IRUN             OFF
+#define AXIS2_DRIVER_IHOLD            OFF
+#define AXIS2_DRIVER_IGOTO            OFF
+#define AXIS2_DRIVER_DECAY            OFF
+#define AXIS2_DRIVER_DECAY_GOTO       OFF
 
 // for SERVO_PE and SERVO_EE driver models, encoder and PID settings:
 #define AXIS2_ENCODER                 OFF //    OFF, AB, CW_CCW, PULSE_DIR, PULSE_ONLY, SERIAL_BRIDGE.                        Option

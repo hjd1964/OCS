@@ -16,7 +16,9 @@
 // ESP32 based:
 #define OCS_ESP1                    5      // OCS ESP32-S DevKit-C basic pinmap (10 RELAYS + 6 DIN + 6 AIN)
 #define OCS_ESP2                    6      // OCS ESP32-S2 DevKitM-1 basic pinmap (16 RELAYS + 6 DIN + 6 AIN)
-#define PINMAP_LAST                 6
+// RP2040 based:
+#define W5500_EVB_PICO              7      // WIZnet W5500-EVB-Pico basic pinmap (8 RELAYS + 4 DIN + 3 AIN)
+#define PINMAP_LAST                 7
 
 // TIME LOCATION SOURCE devices supported
 #define TLS_FIRST                   1
@@ -40,6 +42,9 @@
 // Units
 #define METRIC                      1
 #define IMPERIAL                    2
+
+// Legacy OCS feedback name; retain separate normal and goto tuning.
+#define FB_PID                      DUAL_PID
 
 // DOME
 // STEP WAVE FORM
@@ -83,19 +88,5 @@
   #define RESPONSE_INTERVAL         1000
 #endif
 
-// NV addresses
-#define INIT_NV_KEY                 3062703969UL
-
-#define NV_KEY                      0      // bytes: 4   , addr:   0..  3
-#define NV_HEAT_SETPOINT            4      // bytes: 4   , addr:   4..  7
-#define NV_COOL_SETPOINT            8      // bytes: 4   , addr:   8.. 11
-#define NV_ROOF_TIME_TO_OPEN        12     // bytes: 4   , addr:  12.. 15
-#define NV_ROOF_TIME_TO_CLOSE       16     // bytes: 4   , addr:  16.. 19
-#define NV_POWER_DEVICE1            20     // bytes: 1   , addr:  20.. 20
-#define NV_POWER_DEVICE2            21     // bytes: 1   , addr:  21.. 21
-#define NV_POWER_DEVICE3            22     // bytes: 1   , addr:  22.. 22
-#define NV_POWER_DEVICE4            23     // bytes: 1   , addr:  23.. 23
-#define NV_POWER_DEVICE5            24     // bytes: 1   , addr:  24.. 24
-#define NV_POWER_DEVICE6            25     // bytes: 1   , addr:  25.. 25
-#define NV_DOME_SETTINGS_BASE       26     // bytes: 21  , addr:  26.. 46
-#define NV_HUMIDITY_SETPOINT        47     // bytes: 4   , addr:  47.. 47
+// NV format version; KV16 and KV32 use incompatible record layouts.
+#define NV_VOLUME_SIGNATURE         (NV_USE_KV32 == ON ? 2 : 1)
