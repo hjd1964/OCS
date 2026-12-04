@@ -9,58 +9,75 @@
 
 #include "../convert/Convert.h"
 
-bool Axis::command(char *reply, char *command, char *parameter, bool *supressFrame, bool *numericReply, CommandError *commandError) {
-  *supressFrame = false;
+extern AxesRevert revert;
 
-  if (command[0] == 'G' && command[1] == 'X' && parameter[2] == 0) {
-    // :GXA[n]#   Get axis/driver configuration
-    //            Returns: Value
-    if (parameter[0] == 'A') {
-      int index = parameter[1] - '1';
-      if (index > 8) { *commandError = CE_PARAM_RANGE; return true; }
-      if (index + 1 != axisNumber) return false; // command wasn't processed
-      uint16_t axesToRevert = nv.readUI(NV_AXIS_SETTINGS_REVERT);
+bool Axis::command(char *reply, char *command, char *parameter, bool *suppressFrame, bool *numericReply, CommandError *commandError) {
+  *suppressFrame = false;
 
-      // check that all axes are not set to revert
-      if (axesToRevert & 1) {
-        // check that this axis is not set to revert
-        if (!(axesToRevert & (1 << axisNumber))) {
-          AxisStoredSettings thisAxis;
-          nv.readBytes(NV_AXIS_SETTINGS_BASE + index*AxisStoredSettingsSize, &thisAxis, sizeof(AxisStoredSettings));
-          if (axisNumber <= 2) {
-            // convert axis1 and axis2 into degrees
-            thisAxis.stepsPerMeasure /= RAD_DEG_RATIO;
-            thisAxis.limits.min = radToDegF(thisAxis.limits.min);
-            thisAxis.limits.max = radToDegF(thisAxis.limits.max);
-          } else
-          if (axisNumber > 3) {
-            // convert axis > 3 min/max into mm
-            thisAxis.limits.min = thisAxis.limits.min/1000.0F;
-            thisAxis.limits.max = thisAxis.limits.max/1000.0F;
-          }
-          char spm[40]; sprintF(spm, "%1.3f", thisAxis.stepsPerMeasure);
-          char ps1[40]; sprintF(ps1, "%1.3f", thisAxis.param1);
-          char ps2[40]; sprintF(ps2, "%1.3f", thisAxis.param2);
-          char ps3[40]; sprintF(ps3, "%1.3f", thisAxis.param3);
-          char ps4[40]; sprintF(ps4, "%1.3f", thisAxis.param4);
-          char ps5[40]; sprintF(ps5, "%1.3f", thisAxis.param5);
-          char ps6[40]; sprintF(ps6, "%1.3f", thisAxis.param6);
-          sprintf(reply,"%s,%d,%d,%d,%s,%s,%s,%s,%s,%s,%c",
-            spm,
-            (int)thisAxis.reverse,
-            (int)round(thisAxis.limits.min),
-            (int)round(thisAxis.limits.max),
-            ps1, ps2, ps3, ps4, ps5, ps6,
-            motor->getParameterTypeCode());
-          *numericReply = false;
-        } else *commandError = CE_0;
-      } else *commandError = CE_0;
-    } else
+  if (command[0] == 'G' && command[1] == 'X') {
+
+    // :GXA[n],[p]# Get axis/motor/driver parameter
+    //              Returns: Value
+    if (parameter[0] == 'A' && parameter[1] >= '1' && parameter[1] <= '9' && parameter[2] == ',') {
+      if (parameter[1] - '0' != axisNumber) return false;
+
+      // return motor/driver name
+      if (parameter[3] == 'M' && parameter[4] == 0) {
+        strncpy(reply, motor->name(), 40);
+        *numericReply = false;
+        return true;
+      }
+
+      uint8_t parameterNumber;
+      if (!convert.atoi2(&parameter[3], &parameterNumber) || parameterNumber > getParameterCount()) { *commandError = CE_PARAM_RANGE; return true; }
+
+      // check if all axes are set to revert
+      if (revert.all) { *commandError = CE_0; return true; }
+
+      // check if this axis is set to revert
+      if (getAxisRevert()) { *commandError = CE_0; return true; }
+
+      // requesting parameter 0 returns the parameter count
+      if (parameterNumber == 0) {
+        sprintf(reply, "%d", (int)getParameterCount());
+        *numericReply = false;
+        return true;
+      }
+
+      // get parameter values
+      double value = ((parameterNumber == 1) ? stepsPerMeasureValueNv : getParameter(parameterNumber)->valueNv);
+      float min = getParameter(parameterNumber)->min;
+      float max = getParameter(parameterNumber)->max;
+      AxisParameterType type = getParameter(parameterNumber)->type;
+
+      // convert to degrees if necessary
+      if (getParameter(parameterNumber)->type == AXP_FLOAT_RAD) {
+        value = radToDeg(value);
+        min = radToDeg(min);
+        max = radToDeg(max);
+        type = AXP_FLOAT;
+      }
+      if (getParameter(parameterNumber)->type == AXP_FLOAT_RAD_INV) {
+        value = degToRad(value);
+        min = degToRad(min);
+        max = degToRad(max);
+        type = AXP_FLOAT;
+      }
+
+      char valueStr[24];
+      sprintF(valueStr, "%1.3f", value);
+      convert.stripNumericStr(valueStr);
+
+      sprintf(reply, "%s,%ld,%ld,%d,%s", valueStr, lround(min), lround(max), (int)type, getParameter(parameterNumber)->name);
+
+      *numericReply = false;
+      return true;
+    }
 
     #ifdef SERVO_MOTOR_PRESENT
       // :GXS[n]#   Get axis servo delta (in counts) and velocity
       //            Returns: Values
-      if (parameter[0] == 'S') {
+      if (parameter[0] == 'S' && parameter[2] == 0) {
         int index = parameter[1] - '1';
         if (index > 8) { *commandError = CE_PARAM_RANGE; return true; }
         if (index + 1 != axisNumber) return false; // command wasn't processed
@@ -73,11 +90,22 @@ bool Axis::command(char *reply, char *command, char *parameter, bool *supressFra
       } else
     #endif
 
+    // :GXSG[n]#   Get live StallGuard telemetry for axis [n]
+    //             Returns: sg,trip,badMs,armed,latched
+    if (parameter[0] == 'S' && parameter[1] == 'G' && parameter[3] == 0) {
+      int index = parameter[2] - '1';
+      if (index < 0 || index > 8) { *commandError = CE_PARAM_RANGE; return true; }
+      if (index + 1 != axisNumber) return false; // command wasn't processed
+      if (!motor->getStallGuardTelemetry(reply, 40)) { *commandError = CE_0; return true; }
+      *numericReply = false;
+      return true;
+    } else
+
     // :GXU[n]#   Get stepper driver statUs for axis [n]
     //            Returns: Value
-    if (parameter[0] == 'U') {
+    if (parameter[0] == 'U' && parameter[2] == 0) {
       int index = parameter[1] - '1';
-      if (index > 8) { *commandError = CE_PARAM_RANGE; return true; }
+      if (index < 0 || index > 8) { *commandError = CE_PARAM_RANGE; return true; }
       if (index + 1 != axisNumber) return false; // command wasn't processed
       DriverStatus status = getStatus();
       if (status.active) {
@@ -86,7 +114,7 @@ bool Axis::command(char *reply, char *command, char *parameter, bool *supressFra
         strcat(reply, status.outputB.openLoad ? "OB," : ",");
         strcat(reply, status.outputA.shortToGround ? "GA," : ",");
         strcat(reply, status.outputB.shortToGround ? "GB," : ",");
-        strcat(reply, status.overTemperature ? "OT," : ",");           // > 150C
+        strcat(reply, status.overTemperature ? "OT," : ",");        // > 150C
         strcat(reply, status.overTemperatureWarning ? "PW," : ","); // > 120C
         strcat(reply, status.fault ? "GF" : "");
       } else { *commandError = CE_0; return true; }
@@ -94,139 +122,100 @@ bool Axis::command(char *reply, char *command, char *parameter, bool *supressFra
     } else return false;
   } else
 
-  // :SXA[n]#   Set axis/driver configuration
-  if (command[0] == 'S' && command[1] == 'X' && parameter[0] == 'A' && parameter[2] == ',') {
-    uint16_t axesToRevert = nv.readUI(NV_AXIS_SETTINGS_REVERT);
+  if (command[0] == 'S' && command[1] == 'X') {
 
-    // check for a valid axisNumber
-    int index = parameter[1] - '1';
-    if (index + 1 != axisNumber) return false;
-    // check that all axes are not set to revert
-    if (axesToRevert & 1) {
-      // check that this axis is not set to revert
-      if (!(axesToRevert & (1 << axisNumber))) {
-        if (parameter[3] == 'R' && parameter[4] == 0) {
-          // :SXA[n],R# reverts this axis to defaults
-          bitSet(axesToRevert, axisNumber);
-          nv.update(NV_AXIS_SETTINGS_REVERT, axesToRevert);
-        } else {
-          // :SXA[n],[sssss...]#
-          AxisStoredSettings thisAxis = settings;
-          if (decodeAxisSettings(&parameter[3], thisAxis)) {
-            // convert axis1, 2 into radians
-            if (axisNumber <= 2) {
-              thisAxis.stepsPerMeasure *= RAD_DEG_RATIO;
-              thisAxis.limits.min = degToRadF(thisAxis.limits.min);
-              thisAxis.limits.max = degToRadF(thisAxis.limits.max);
-            } else
-            // convert axis > 3 min/max into microns
-            if (axisNumber > 3) {
-              thisAxis.limits.min = thisAxis.limits.min*1000.0F;
-              thisAxis.limits.max = thisAxis.limits.max*1000.0F;
-            }
-            // save the settings to NV, and update axis immediately if supported
-            if (validateAxisSettings(axisNumber, thisAxis)) {
-              nv.updateBytes(NV_AXIS_SETTINGS_BASE + (axisNumber - 1)*AxisStoredSettingsSize, &thisAxis, sizeof(AxisStoredSettings));
-              if (motor->driverType == SERVO) motor->setParameters(thisAxis.param1, thisAxis.param2, thisAxis.param3, thisAxis.param4, thisAxis.param5, thisAxis.param6);
-            } else *commandError = CE_PARAM_FORM;
-          } else *commandError = CE_PARAM_FORM;
-        }
-      } else *commandError = CE_0;
-    } else *commandError = CE_0;
-  } else return false;
+    // :SXA[n],R#           Revert axis/motor/driver parameters to default
+    // :SXA[n],[p],nnnn.n#  Set axis/motor/driver parameter value
+    if (parameter[0] == 'A' && parameter[2] == ',') {
 
-  return true;
-}
-
-// convert axis settings string into numeric form
-bool Axis::decodeAxisSettings(char *s, AxisStoredSettings &a) {
-  if (strcmp(s, "0") != 0) {
-    char *ws = s;
-    char *conv_end; 
-    double f = strtod(ws, &conv_end);
-    if (&s[0] != conv_end) a.stepsPerMeasure = f; else return false;
-    ws = strchr(ws, ','); if (ws != NULL) {
-      ws++; a.reverse = atol(ws);
-      ws = strchr(ws, ','); if (ws != NULL) {
-        ws++; a.limits.min = atol(ws);
-        ws = strchr(ws, ','); if (ws != NULL) {
-          ws++; a.limits.max = atol(ws);
-          ws = strchr(ws, ','); if (ws != NULL) {
-            ws++; a.param1 = atof(ws);
-            ws = strchr(ws, ','); if (ws != NULL) {
-              ws++; a.param2 = atof(ws);
-              ws = strchr(ws, ','); if (ws != NULL) {
-                ws++; a.param3 = atof(ws);
-                ws = strchr(ws, ','); if (ws != NULL) {
-                  ws++; a.param4 = atof(ws);
-                  ws = strchr(ws, ','); if (ws != NULL) {
-                    ws++; a.param5 = atof(ws);
-                    ws = strchr(ws, ','); if (ws != NULL) {
-                      ws++; a.param6 = atof(ws);
-                      return true;
-                    }
-                  }
-                }
-              }
-            }
+      // check for axis settings enable/disable
+      // :SXAC,0#   for run-time NV (EEPROM) axis settings
+      // :SXAC,1#   for compile-time Config.h axis settings
+      //            Return: 0 failure, 1 success
+      if (parameter[1] == 'C') {
+        if ((parameter[3] == '0' || parameter[3] == '1') && parameter[4] == 0) {
+          AxesRevert nextRevert = revert;
+          nextRevert.all = parameter[3] == '1';
+          if (nv().kv().put(nvRevertKey, nextRevert) != KvPartition::Status::Ok) {
+            *commandError = CE_0;
+            return true;
           }
-        }
+          revert = nextRevert;
+
+          if (parameter[3] == '0') {
+            VLF("MSG: Using Axes settings from NV (EEPROM)");
+          } else {
+            VLF("MSG: Using Axes settings from Config.h");
+          }
+
+          return true;
+        } else { *commandError = CE_PARAM_RANGE; return false; }
       }
-    }
-  }
-  return false;
-}
 
-// convert axis settings string into numeric form
-bool Axis::validateAxisSettings(int axisNum, AxisStoredSettings a) {
-  if (!motor->validateParameters(a.param1, a.param2, a.param3, a.param4, a.param5, a.param6)) return false;
+      // check for a valid axisNumber
+      int index = parameter[1] - '1';
+      if (index + 1 != axisNumber) return false;
 
-  int minLimitL, minLimitH, maxLimitL, maxLimitH;
-  float stepsLimitL, stepsLimitH;
+      // check if all axes are set to revert
+      if (revert.all) { *commandError = CE_0; return true; }
 
-  if (unitsStr[0] == 'u') {
-    minLimitL = 0;
-    minLimitH = 500000;
-    maxLimitL = 0;
-    maxLimitH = 500000;
-    stepsLimitL = 0.001;
-    stepsLimitH = 1000.0;
-  } else {
-    minLimitL = -360;
-    minLimitH = 360;
-    maxLimitL = -360;
-    maxLimitH = 360;
-    stepsLimitL = 1.0;
-    stepsLimitH = 360000.0;
-  }
+      // check if this axis is set to revert
+      if (getAxisRevert()) { *commandError = CE_0; return true; }
 
-  if (unitsRadians) {
-    a.stepsPerMeasure /= RAD_DEG_RATIO;
-    a.limits.min = radToDegF(a.limits.min);
-    a.limits.max = radToDegF(a.limits.max);
-  }
+      // :SXA[n],R# reverts this axis to defaults on next boot
+      if (parameter[3] == 'R' && parameter[4] == 0) {
+        const AxesRevert priorRevert = revert;
+        setAxisRevert(true);
+        if (nv().kv().put(nvRevertKey, revert) != KvPartition::Status::Ok) {
+          revert = priorRevert;
+          *commandError = CE_0;
+        }
+        return true;
+      }
 
-  if (a.stepsPerMeasure < stepsLimitL || a.stepsPerMeasure > stepsLimitH) {
-    DF("ERR:"); D(axisPrefix); DF("validate setting stepsPerMeasure="); D(a.stepsPerMeasure); DLF("failed");
-    return false;
-  }
+      // :SXA[n],[p],nnn.n#  Set axis/motor/driver parameter value
+      // :SXA[n],[p],nnn.n#  :SXA1,14,12.5#
+      char* valueStr = strchr(&parameter[3], ',');
+      if (valueStr == NULL) { *commandError = CE_PARAM_FORM; return true; }
+      // Parse only the parameter number, then restore the command before returning.
+      *valueStr = 0;
+      uint8_t parameterNumber;
+      const bool validNumber = convert.atoi2(&parameter[3], &parameterNumber);
+      *valueStr = ',';
+      if (!validNumber || parameterNumber < 1 || parameterNumber > getParameterCount()) { *commandError = CE_PARAM_RANGE; return true; }
+      double value;
+      if (!convert.atof2(++valueStr, &value)) { *commandError = CE_PARAM_FORM; return true; }
 
-  if (a.reverse != OFF && a.reverse != ON) {
-    DF("ERR:"); D(axisPrefix); DF("validate setting reverse="); D(a.reverse); DLF("failed");
-    return false;
-  }
+      // convert to radians if necessary
+      if (getParameter(parameterNumber)->type == AXP_FLOAT_RAD) value = degToRad(value);
+      if (getParameter(parameterNumber)->type == AXP_FLOAT_RAD_INV) value = radToDeg(value);
 
-  if (a.limits.min < minLimitL || a.limits.min > minLimitH) {
-    DF("ERR:"); D(axisPrefix); DF("validate setting min="); D(a.limits.min); DLF("failed");
-    return false;
-  }
+      if (parameterIsValid(getParameter(parameterNumber), value, true)) {
+        // Build the candidate record without changing the reported or active settings.
+        AxisStoredSettings nvAxisSettings = {};
+        nvAxisSettings.stepsPerMeasure = parameterNumber == 1 ? value : stepsPerMeasureValueNv;
+        for (int i = 1; i <= getParameterCount(); i++) {
+          nvAxisSettings.value[i - 1] = i == parameterNumber ? value : getParameter(i)->valueNv;
+        }
 
-  if (a.limits.max < maxLimitL || a.limits.max > maxLimitH) {
-    DF("ERR:"); D(axisPrefix); DF("validate setting max="); D(a.limits.max); DLF("failed");
-    return false;
-  }
+        // write the settings to NV
+        if (nv().kv().put(nvKey, nvAxisSettings) != KvPartition::Status::Ok) {
+          *commandError = CE_0;
+          return true;
+        }
 
-  UNUSED(axisNum);
+        getParameter(parameterNumber)->valueNv = value;
+        if (parameterNumber == 1) stepsPerMeasureValueNv = value;
+
+        // update immediate parameters now
+        AxisParameterType type = getParameter(parameterNumber)->type;
+        if (type == AXP_BOOLEAN_IMMEDIATE || type == AXP_INTEGER_IMMEDIATE || type == AXP_FLOAT_IMMEDIATE) {
+          getParameter(parameterNumber)->value = value;
+        }
+
+      } else *commandError = CE_PARAM_RANGE;
+    } else return false;
+  } else return false;
 
   return true;
 }

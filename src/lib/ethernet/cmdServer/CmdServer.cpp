@@ -7,57 +7,80 @@
   #include "../../../libApp/cmd/Cmd.h"
 
   CmdServer::CmdServer(uint32_t port, long clientTimeoutMs, bool persist) {
+    cmdSvr = nullptr;
+    cmdBuffer[0] = 0;
+    cmdBufferPos = 0;
+    cmdBufferOverflow = false;
+    clientEndTimeMs = 0;
     this->clientTimeoutMs = clientTimeoutMs;
     this->persist = persist;
-    cmdSvr = new EthernetServer(port);
+    this->port = port;
   }
 
   void CmdServer::begin() {
+    // Leave a socket free for initial DHCP acquisition before starting listeners.
+    if (!ethernetManager.init() || !ethernetManager.isReady()) return;
+    if (cmdSvr == nullptr) cmdSvr = new EthernetServer(port);
+    if (cmdSvr == nullptr) { DLF("ERR: CmdServer, couldn't allocate Ethernet server!"); return; }
     cmdSvr->begin();
   }
 
   void CmdServer::handleClient() {
-    // disconnect client
-    if (cmdSvrClient && !cmdSvrClient.connected()) cmdSvrClient.stop();
-    if (cmdSvrClient && (long)(clientEndTimeMs - millis()) < 0) cmdSvrClient.stop();
+    if (cmdSvr == nullptr && ethernetManager.isReady()) begin();
+    if (cmdSvr == nullptr) return;
+    const unsigned long now = millis();
+
+    // drop stale client socket (disconnected or timed out/hung)
+    if (cmdSvrClient &&
+       (!cmdSvrClient.connected() || (long)(clientEndTimeMs - now) < 0)) {
+      cmdSvrClient.stop();
+      cmdBuffer[0] = 0;
+      cmdBufferPos = 0;
+      cmdBufferOverflow = false;
+    }
 
     // new client
     if (!cmdSvrClient) {
       cmdSvrClient = cmdSvr->available();
       if (cmdSvrClient) {
-        // find free/disconnected spot
-        clientEndTimeMs = millis() + (unsigned long)clientTimeoutMs;
+        clientEndTimeMs = now + clientTimeoutMs;
+        cmdBuffer[0] = 0;
+        cmdBufferPos = 0;
+        cmdBufferOverflow = false;
       }
     }
 
     // check clients for data, if found get the command, pass to OnStep and pickup the response, then return the response to client
     while (cmdSvrClient && cmdSvrClient.connected() && cmdSvrClient.available() > 0) {
-      static char cmdBuffer[40] = "";
-      static int cmdBufferPos = 0;
-
       // still active? push back disconnect
-      if (persist) clientEndTimeMs = millis() + (unsigned long)clientTimeoutMs;
+      if (persist) clientEndTimeMs = millis() + clientTimeoutMs;
 
       // get the data
-      byte b = cmdSvrClient.read();
-      
-      // insert into the command buffer
-      cmdBuffer[cmdBufferPos] = b;
-      cmdBufferPos++;
-      if (cmdBufferPos > 39) cmdBufferPos = 39;
+      int c = cmdSvrClient.read();
+      if (c < 0 || c > 255) break;
+
+      // Reject the entire frame on overflow or NUL, then resynchronize at its terminator.
+      if (cmdBufferOverflow || c == 0 || cmdBufferPos >= (int)sizeof(cmdBuffer) - 1) {
+        cmdBufferOverflow = c != '#';
+        cmdBuffer[0] = 0;
+        cmdBufferPos = 0;
+        tasks.yield();
+        continue;
+      }
+
+      cmdBuffer[cmdBufferPos++] = (char)c;
       cmdBuffer[cmdBufferPos] = 0;
 
       // send cmd and pickup the response
-      if (b == '#' || (strlen(cmdBuffer) == 1 && b == (char)6)) {
-        char result[40] = "";
+      if (c == '#' || (strlen(cmdBuffer) == 1 && c == (char)6)) {
+        char result[80] = "";
 
         onStep.processCommand(cmdBuffer, result, cmdTimeout);
 
         // pickup response
         if (strlen(result) > 0) {
           if (cmdSvrClient && cmdSvrClient.connected()) {
-            cmdSvrClient.print(result);
-            delay(2);
+            cmdSvrClient.print(result); // there was a delay(2); after this
           }
         }
 

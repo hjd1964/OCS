@@ -7,7 +7,7 @@
 
 #include "../../../tasks/OnTask.h"
 
-StepDirMotor *stepDirMotorInstance[9];
+static StepDirMotor *stepDirMotorInstance[9];
 
 #ifndef AXIS1_STEP_PIN
   #define AXIS1_STEP_PIN stepDirMotorInstance[0]->Pins->step
@@ -26,9 +26,9 @@ IRAM_ATTR void moveStepDirMotorFRAxis2() { stepDirMotorInstance[1]->moveFR(AXIS2
 #ifndef AXIS3_STEP_PIN
   #define AXIS3_STEP_PIN stepDirMotorInstance[2]->Pins->step
 #endif
-void moveStepDirMotorAxis3() { stepDirMotorInstance[2]->move(AXIS3_STEP_PIN); }
-void moveStepDirMotorFFAxis3() { stepDirMotorInstance[2]->moveFF(AXIS3_STEP_PIN); }
-void moveStepDirMotorFRAxis3() { stepDirMotorInstance[2]->moveFR(AXIS3_STEP_PIN); }
+IRAM_ATTR void moveStepDirMotorAxis3() { stepDirMotorInstance[2]->move(AXIS3_STEP_PIN); }
+IRAM_ATTR void moveStepDirMotorFFAxis3() { stepDirMotorInstance[2]->moveFF(AXIS3_STEP_PIN); }
+IRAM_ATTR void moveStepDirMotorFRAxis3() { stepDirMotorInstance[2]->moveFR(AXIS3_STEP_PIN); }
 
 #ifndef AXIS4_STEP_PIN
   #define AXIS4_STEP_PIN stepDirMotorInstance[3]->Pins->step
@@ -72,14 +72,14 @@ void moveStepDirMotorAxis9() { stepDirMotorInstance[8]->move(AXIS9_STEP_PIN); }
 void moveStepDirMotorFFAxis9() { stepDirMotorInstance[8]->moveFF(AXIS9_STEP_PIN); }
 void moveStepDirMotorFRAxis9() { stepDirMotorInstance[8]->moveFR(AXIS9_STEP_PIN); }
 
-StepDirMotor::StepDirMotor(const uint8_t axisNumber, const StepDirPins *Pins, StepDirDriver *Driver, bool useFastHardwareTimers) {
-  if (axisNumber < 1 || axisNumber > 9) return;
-
-  driverType = STEP_DIR;
+StepDirMotor::StepDirMotor(uint8_t axisNumber, int8_t reverse,
+                           const StepDirPins *Pins, StepDirDriver *Driver, bool useFastHardwareTimers)
+                           :Motor(axisNumber, reverse) {
   strcpy(axisPrefix, " Axis_StepDir, ");
   axisPrefix[5] = '0' + axisNumber;
 
-  this->axisNumber = axisNumber;
+  driverType = STEP_DIR;
+
   this->Pins = Pins;
 
   if (axisNumber > 2) useFastHardwareTimers = false;
@@ -87,7 +87,6 @@ StepDirMotor::StepDirMotor(const uint8_t axisNumber, const StepDirPins *Pins, St
 
   driver = Driver;
   pulseWidth = driver->getPulseWidth();
-  setDefaultParameters(driver->settings.microsteps, driver->settings.microstepsSlewing, driver->settings.currentHold, driver->settings.currentRun, driver->settings.currentGoto, 0);
 
   // attach the function pointers to the callbacks
   stepDirMotorInstance[axisNumber - 1] = this;
@@ -105,12 +104,13 @@ StepDirMotor::StepDirMotor(const uint8_t axisNumber, const StepDirPins *Pins, St
 }
 
 bool StepDirMotor::init() {
-  if (axisNumber < 1 || axisNumber > 9) return false;
+  if (ready) return true;
+  if (!Motor::init()) return false;
 
   #if DEBUG == VERBOSE
-    VF("MSG:"); V(axisPrefix); V("pins step="); if (Pins->step == OFF) VF("OFF"); else V(Pins->step);
-    VF(", dir="); if (Pins->dir == OFF) VF("OFF"); else V(Pins->dir);
-    VF(", en="); if (Pins->enable == OFF) VLF("OFF"); else if (Pins->enable == SHARED) VLF("SHARED"); else VL(Pins->enable);
+    VF("MSG:"); V(axisPrefix); V("pins step="); if (Pins->step == OFF) { VF("OFF"); } else { V(Pins->step); }
+    VF(", dir="); if (Pins->dir == OFF) { VF("OFF"); } else { V(Pins->dir); }
+    VF(", en="); if (Pins->enable == OFF) { VLF("OFF"); } else if (Pins->enable == SHARED) { VLF("SHARED"); } else { VL(Pins->enable); }
   #endif
 
   // this driver requires available pins to function
@@ -120,19 +120,24 @@ bool StepDirMotor::init() {
   }
 
   // init default driver direction pin for output
-  pinModeEx(Pins->dir, OUTPUT);
+  if (normalizedReverse) { dirFwd = HIGH; dirRev = LOW; } else { dirFwd = LOW; dirRev = HIGH; }
+  pinModeEx2(Pins->dir, OUTPUT, dirFwd);
+  direction = dirFwd;
 
   // init default driver step state (clear)
   #ifndef DRIVER_STEP_DEFAULTS
     stepSet = Pins->stepState;
     stepClr = !stepSet;
   #endif
-  pinModeEx(Pins->step, OUTPUT);
-  digitalWriteF(Pins->step, stepClr);
+  pinModeEx2(Pins->step, OUTPUT, stepClr);
 
   // init default driver enable pin
-  pinModeEx(Pins->enable, OUTPUT);
-  digitalWriteEx(Pins->enable, !Pins->enabledState)
+  if (Pins->enable != SHARED) {
+    pinModeEx2(Pins->enable, OUTPUT, !Pins->enabledState);
+  }
+
+  // start the driver
+  if (!driver->init()) { DF("ERR:"); D(axisPrefix); DLF("no motor driver!"); return false; }
 
   // start the motor timer
   VF("MSG:"); V(axisPrefix); VF("start task to move motor... ");
@@ -147,59 +152,55 @@ bool StepDirMotor::init() {
     return false;
   }
 
-  // start the driver
-  if (!driver->init()) { DF("ERR:"); D(axisPrefix); DLF("no motor driver!"); return false; }
-
   ready = true;
   return true;
 }
 
-// sets motor parameters: microsteps, microsteps goto, hold current, run current, goto current, unused
-bool StepDirMotor::setParameters(float param1, float param2, float param3, float param4, float param5, float param6) {
-  if (!driver->setParameters(param1, param2, param3, param4, param5, param6)) return false;
-  homeSteps = driver->getMicrostepRatio();
-  VF("MSG:"); V(axisPrefix); VF("sequencer homes every "); V(homeSteps); VLF(" step(s)");
-  return true;
-}
-
-// validate motor parameters
-bool StepDirMotor::validateParameters(float param1, float param2, float param3, float param4, float param5, float param6) {
-  return driver->validateParameters(param1, param2, param3, param4, param5, param6);
-}
-
-// set motor default reverse state
-void StepDirMotor::setReverse(int8_t state) {
+void StepDirMotor::setReverse(bool state) {
   if (!ready) return;
+  Motor::setReverse(state);
 
-  if (state == OFF) { dirFwd = LOW; dirRev = HIGH; } else { dirFwd = HIGH; dirRev = LOW; }
+  if (reversed != normalizedReverse) { dirFwd = HIGH; dirRev = LOW; } else { dirFwd = LOW; dirRev = HIGH; }
+  noInterrupts();
   digitalWriteEx(Pins->dir, dirFwd);
   direction = dirFwd;
+  interrupts();
 }
 
-// sets motor enable on/off (if possible)
 void StepDirMotor::enable(bool state) {
-  if (!ready) return;
+  if (!ready || state == enabled) return;
 
-  VF("MSG:"); V(axisPrefix); VF("driver powered "); if (state) { VF("up"); } else { VF("down"); }
+  if (!state) enabled = false;
+
+  stopStepTimerAndClearPulse();
+  resetToTrackingBaseline();
+
+  VF("MSG:"); V(axisPrefix); VF("driver powered "); VF(state ? "up" : "down");
+
+  bool ok = true;
 
   if (Pins->enable != OFF && Pins->enable != SHARED) {
     VF(" using pin "); VL(Pins->enable);
-    digitalWriteEx(Pins->enable, state ? Pins->enabledState : !Pins->enabledState);
+    digitalWriteEx(Pins->enable, (state && !driverEnableInhibited) ? Pins->enabledState : !Pins->enabledState);
   } else {
-    if (driver->enable(state)) { VLF(" using secondary method"); } else { VLF(" skipped no control available"); }
+    ok = driver->enable(state && !driverEnableInhibited);
+    if (ok) { VLF(" using secondary method (if available)"); } else { VLF(" using secondary method failed"); }
   }
-  enabled = state;
+
+  enabled = (state && ok);
 }
 
 // set frequency (+/-) in steps per second negative frequencies move reverse in direction (0 stops motion)
 void StepDirMotor::setFrequencySteps(float frequency) {
   if (!ready) return;
 
+  if (!enabled) { stopStepTimerAndClearPulse(); return; }
+
   // chart acceleration
   #if DEBUG != OFF && defined(DEBUG_STEPDIR_ACCEL)
     if (axisNumber == DEBUG_STEPDIR_ACCEL) {
       static unsigned long t = 0;
-      if ((long)(millis() - t) > 100) {
+      if (millis() - t >= 100U) {
         DF("Axis"); D(axisNumber);
         D(" step frequency "); D(frequency); DL("Hz");
         t = millis();
@@ -211,7 +212,7 @@ void StepDirMotor::setFrequencySteps(float frequency) {
   #if DEBUG != OFF && defined(DEBUG_STEPDIR_POSITION)
     if (axisNumber == DEBUG_STEPDIR_POSITION) {
       static unsigned long t = 0;
-      if ((long)(millis() - t) > 100) {
+      if (millis() - t >= 100U) {
         DF("Axis"); D(axisNumber);
         D(" motor step position "); D(motorSteps);
         D(" motor target position "); DL(targetSteps);
@@ -317,10 +318,13 @@ float StepDirMotor::getFrequencySteps() {
   if (!ready) return 0.0F;
 
   if (lastPeriod == 0) return 0;
+  // Report tracking microsteps/s, including the larger increments used by fast ISRs.
+  // stepSize can remain set after returning to the one-microstep tracking ISR.
+  const int stepsPerPulse = (microstepModeControl == MMC_SLEWING || microstepModeControl == MMC_SLEWING_READY) ? stepSize : 1;
   #if STEP_WAVE_FORM == SQUARE
-    return 8000000.0F/lastPeriod;
+    return (8000000.0F/lastPeriod)*stepsPerPulse;
   #else
-    return 16000000.0F/lastPeriod;
+    return (16000000.0F/lastPeriod)*stepsPerPulse;
   #endif
 }
 
@@ -329,6 +333,13 @@ void StepDirMotor::setSlewing(bool state) {
   if (!ready) return;
   
   if (state == true) driver->modeDecaySlewing(); else driver->modeDecayTracking();
+}
+
+bool StepDirMotor::isStalled(double axisPosition) {
+  if (!ready || !enabled || !driver || driverEnableInhibited) return false;
+  if (!driver->hasStallDetect()) return false;
+//  if (microstepModeControl != MMC_SLEWING) return false;
+  return driver->isStalled(step >= 0 ? lastFrequency : -lastFrequency, axisPosition);
 }
 
 // swaps in/out fast unidirectional ISR for slewing 
@@ -346,6 +357,61 @@ bool StepDirMotor::enableMoveFast(const bool fast) {
     VF("MSG:"); V(axisPrefix); VF("high speed ISR swapped out at "); V(lastFrequency); VL(" steps/sec.");
   }
   return true;
+}
+
+// gard local guarantee: stop the step generator and force STEP inactive.
+void StepDirMotor::stopStepTimerAndClearPulse() {
+
+  // clear any previously latched stall state now that we're "stopped"
+  if (driver->hasStallDetect()) driver->stallDetectReset();
+  
+  // already stopped?
+  if (lastPeriod == 0 && lastPeriodSet == 0 && step == 0 && !takeStep) {
+    digitalWriteF(Pins->step, stepClr);
+    takeStep = false;
+    return;
+  }
+
+  // stop task first
+  if (taskHandle) tasks.setPeriodSubMicros(taskHandle, 0);
+
+  // clear bookkeeping
+  lastPeriod = 0;
+  lastPeriodSet = 0;
+  currentFrequency = 0.0F;
+  lastFrequency = 0.0F;
+
+  noInterrupts();
+  step = 0;
+  takeStep = false;
+  interrupts();
+
+  // force STEP low so we don't leave a high level latched
+  digitalWriteF(Pins->step, stepClr);
+}
+
+// restore tracking pulse generation without changing position or backlash state
+void StepDirMotor::resetToTrackingBaseline() {
+  if (taskHandle) tasks.setCallback(taskHandle, callback);
+
+  noInterrupts();
+  // clear any pending synthetic motion state
+  step = 0;
+  takeStep = false;
+
+  interrupts();
+
+  microstepModeControl = MMC_TRACKING;
+  stepSize = 1;
+
+  #if defined(GPIO_DIRECTION_PINS)
+    if (direction > DirNone) updateMotorDirection();
+  #endif
+
+  if (driver->modeSwitchAllowed || driver->modeSwitchFastAllowed) driver->modeMicrostepTracking();
+
+  // force STEP low so we don't leave a high level latched
+  digitalWriteF(Pins->step, stepClr);
 }
 
 #if defined(GPIO_DIRECTION_PINS)
@@ -371,7 +437,7 @@ IRAM_ATTR void StepDirMotor::move(const int16_t stepPin) {
     if (direction > DirNone) return;
   #endif
 
-  if (microstepModeControl == MMC_SLEWING_REQUEST && (motorSteps + backlashSteps) % homeSteps == 0 && direction < DirNone) {
+  if (microstepModeControl == MMC_SLEWING_REQUEST && (motorSteps + backlashSteps) % driver->getMicrostepRatio() == 0 && direction < DirNone) {
     microstepModeControl = MMC_SLEWING_PAUSE;
     tasks.immediate(monitorHandle);
   }

@@ -16,32 +16,32 @@ enum Direction: uint8_t {DIR_NONE, DIR_FORWARD, DIR_REVERSE, DIR_BOTH};
 
 class Motor {
   public:
+    Motor(uint8_t axisNumber, int8_t reverse);
+
     // sets up the motor identification
     virtual bool init();
 
-    // get motor parameters type code
-    virtual char getParameterTypeCode();
+    // returns the number of parameters from the motor and motor driver
+    virtual uint8_t getParameterCount() { return numParameters; }
 
-    // get motor default parameters
-    void getDefaultParameters(float *param1, float *param2, float *param3, float *param4, float *param5, float *param6);
+    // returns the specified axis parameter
+    virtual AxisParameter* getParameter(uint8_t number) { if (number > numParameters) return &invalid; else return parameter[number]; }
 
-    // set motor default parameters
-    void setDefaultParameters(float param1, float param2, float param3, float param4, float param5, float param6);
+    // check if parameter is valid
+    virtual bool parameterIsValid(AxisParameter* parameter, bool next = false);
 
-    // set motor parameters
-    virtual bool setParameters(float param1, float param2, float param3, float param4, float param5, float param6);
+    // returns the specified axis parameter by name
+    AxisParameter* getParameterByName(const char* name);
 
-    // validate motor parameters
-    virtual bool validateParameters(float param1, float param2, float param3, float param4, float param5, float param6);
-
-    // set motor reverse state
-    virtual void setReverse(int8_t state);
+    // sets reversal of axis directions
+    // \param state: true reverses the direction behavior specified in settings
+    virtual void setReverse(bool state) { reversed = state; }
 
     // sets motor enable on/off (if possible)
-    virtual void enable(bool value);
+    virtual void enable(bool value) { UNUSED(value); }
 
     // get the associated stepper motor driver status
-    virtual DriverStatus getDriverStatus();
+    virtual DriverStatus getDriverStatus() { return errorStatus; }
 
     // resets motor and target angular position in steps, also zeros backlash and index 
     virtual void resetPositionSteps(long value);
@@ -81,8 +81,19 @@ class Motor {
     // set backlash amount in steps
     void setBacklashSteps(long value);
 
+    // temporarily disable backlash compensation; pair with enableBacklash()
+    void disableBacklash();
+
+    // restore backlash compensation after a matching disableBacklash() call
+    void enableBacklash();
+
     // mark origin coordinate at current location
     void markOriginCoordinateSteps();
+
+    // Distance helpers assume each target/current/origin difference fits within
+    // +/- 2,147,483,647 steps (signed 32-bit, also safe for labs()). Individual
+    // positions being in range is not sufficient; configured motion ranges are
+    // expected to keep these differences within the limit in normal operation.
 
     // distance to target in steps (+/-)
     virtual long getTargetDistanceSteps();
@@ -93,17 +104,26 @@ class Motor {
     // returns 1 if distance to origin is closer else -1 if target is closer
     int getRampDirection();
 
+    // sets overall maximum frequency
+    // \param frequency: rate of motion in steps per second
+    virtual void setFrequencyMax(float frequency) { UNUSED(frequency); }
+
     // get movement frequency in steps per second
-    virtual float getFrequencySteps();
+    virtual float getFrequencySteps() { return 0; }
+
+    #if STEP_DIR_PIO == ON
+      // Backend rate ceiling in tracking steps/s; zero leaves the platform fallback in use.
+      virtual float getFrequencyStepsMax() { return 0; }
+    #endif
 
     // set frequency (+/-) in steps per second negative frequencies move reverse in direction (0 stops motion)
-    virtual void setFrequencySteps(float frequency);
+    virtual void setFrequencySteps(float frequency) { UNUSED(frequency); }
 
     // set backlash frequency in steps per second
     virtual void setBacklashFrequencySteps(float frequency);
 
     // get tracking mode steps per slewing mode step
-    virtual int getStepsPerStepSlewing();
+    virtual int getStepsPerStepSlewing() { return 1; }
 
     // get synchronized state (automatic movement of target at setFrequencySteps() rate)
     inline bool getSynchronized() { return sync; }
@@ -121,8 +141,17 @@ class Motor {
     // get the current direction of motion
     Direction getDirection();
 
+    // microstep sequencer steps
+    virtual int getSequencerSteps() { return 1; };
+
     // set slewing state (hint that we are about to slew or are done slewing)
-    virtual void setSlewing(bool state);
+    virtual void setSlewing(bool state) { UNUSED(state); }
+
+    // signal that the motor load has exceeded its threshold
+    virtual bool isStalled(double axisPosition = NAN) { UNUSED(axisPosition); return false; }
+
+    // get live StallGuard telemetry if the motor/driver supports it
+    virtual bool getStallGuardTelemetry(char *reply, size_t replySize) { UNUSED(reply); UNUSED(replySize); return false; }
 
     // calibrate the motor if required
     virtual void calibrate(float value) { UNUSED(value); }
@@ -139,6 +168,12 @@ class Motor {
     // set origin of absolute encoders
     virtual void encoderSetOrigin(uint32_t origin) { UNUSED(origin); }
 
+    // true when this motor has an absolute position source after boot
+    virtual bool hasAbsoluteEncoder() const { return false; }
+
+    // get the motor name
+    virtual const char* name() { return NULL; }
+
     // monitor and respond to motor state as required
     virtual void poll() {}
 
@@ -154,14 +189,17 @@ class Motor {
     bool calibrating = false;                  // shadow disable when calibrating
 
   protected:
-    // disable backlash compensation, to work properly there must be an enable call to match
-    void disableBacklash();
-
-    // enable backlash compensation, to work properly this must be proceeded by a disable call
-    void enableBacklash();
+    // Asynchronous pulse engines publish completed hardware motion before reads
+    // and drain pending commands around coordinate/backlash changes.
+    #if STEP_DIR_PIO == ON
+      virtual void synchronizePosition() {}
+      virtual void beginCoordinateChange() {}
+      virtual void endCoordinateChange() {}
+    #endif
 
     volatile uint8_t axisNumber = 0;           // axis number for this motor (1 to 9 in OnStepX)
     char axisPrefix[32];                       // prefix for debug messages
+    char nameStr[40];                          // name of this motor/driver
 
     volatile bool sync = true;                 // locks movement of axis target with timer rate
     bool limitsCheck = true;                   // enable/disable numeric range limits (doesn't apply to limit switches)
@@ -182,10 +220,21 @@ class Motor {
     volatile long indexSteps = 0;              // for absolute motor position to axis position
     volatile long step = 1;                    // step size, and for direction control
 
-    float default_param1 = 0, default_param2 = 0, default_param3 = 0, default_param4 = 0, default_param5 = 0, default_param6 = 0;
-
     // a fault return status
     const DriverStatus errorStatus = {false, {false, false}, {false, false}, false, false, false, true};
+
+    // reverses the set direction of motion
+    bool reversed = false;
+
+    // set direction of motion
+    bool normalizedReverse = false;
+
+    // runtime adjustable settings
+    const int numParameters = 1;
+    AxisParameter invalid = {NAN, NAN, NAN, NAN, NAN, AXP_INVALID, ""};
+    AxisParameter reverse = {NAN, NAN, NAN, 0, 1, AXP_BOOLEAN, AXPN_REVERSE};
+
+    AxisParameter* parameter[2] = {&invalid, &reverse};
 };
 
 #endif

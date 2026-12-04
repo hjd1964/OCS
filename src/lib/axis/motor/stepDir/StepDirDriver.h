@@ -8,7 +8,6 @@
 #ifdef STEP_DIR_MOTOR_PRESENT
 
 #include "../Drivers.h"
-#include "StepDirDriver.h"
 
 typedef struct StepDirDriverPins {
   int16_t m0;
@@ -22,94 +21,49 @@ typedef struct StepDirDriverPins {
 
 typedef struct StepDirDriverSettings {
   int16_t model;
+  int8_t  status;
   int16_t microsteps;
   int16_t microstepsSlewing;
-  int16_t currentHold;
-  int16_t currentRun;
-  int16_t currentGoto;
-  int8_t  intpol;
   int8_t  decay;
   int8_t  decaySlewing;
-  int8_t  status;
 } StepDirDriverSettings;
-
-#ifndef TMC2130_RSENSE
-#define TMC2130_RSENSE 0.11F
-#endif
-#ifndef TMC2130_MAX_CURRENT
-#define TMC2130_MAX_CURRENT (1700*0.8) // chip typically rated at 1.2A RMS, downrated to 80% due to typical step-stick form
-#endif
-
-#ifndef TMC2160_RSENSE
-#define TMC2160_RSENSE 0.075F
-#endif
-#ifndef TMC2160_MAX_CURRENT
-#define TMC2160_MAX_CURRENT 4230       // module typically rated at 3.0A RMS
-#endif
-
-#ifndef TMC2208_RSENSE
-#define TMC2208_RSENSE 0.11F
-#endif
-#ifndef TMC2208_MAX_CURRENT
-#define TMC2208_MAX_CURRENT (1974*0.8) // chip rated at 1.4A RMS, downrated to 80% due to typical step-stick form
-#endif
-
-#ifndef TMC2209_RSENSE
-#define TMC2209_RSENSE 0.11F
-#endif
-#ifndef TMC2209_MAX_CURRENT
-#define TMC2209_MAX_CURRENT (2820*0.8) // chip rated at 2.0A RMS, downrated to 80% due to typical step-stick form
-#endif
-
-#ifndef TMC2660_RSENSE
-#define TMC2660_RSENSE 0.075F
-#endif
-#ifndef TMC2660_MAX_CURRENT
-#define TMC2660_MAX_CURRENT 2820       // module/chip rated at 2.0A RMS
-#endif
-
-#ifndef TMC5160_RSENSE
-#define TMC5160_RSENSE 0.075F
-#endif
-#ifndef TMC5160_MAX_CURRENT
-#define TMC5160_MAX_CURRENT 4230       // typical module rated at 3.0A RMS
-#endif
-
-#ifndef TMC5161_RSENSE
-#define TMC5161_RSENSE 0.075F
-#endif
-#ifndef TMC5161_MAX_CURRENT
-#define TMC5161_MAX_CURRENT (4935*0.8) // chip rated at 3.5A RMS, downrated to 80% due to typical step-stick form
-#endif
 
 class StepDirDriver {
   public:
-    // get driver type code
-    virtual char getParameterTypeCode() { return 'X'; }
+    StepDirDriver(uint8_t axisNumber, const StepDirDriverPins *Pins, const StepDirDriverSettings *Settings);
 
     // set up driver
     virtual bool init();
 
-    // set up parameters: microsteps, microsteps goto, hold current, run current, goto current, unused
-    virtual bool setParameters(float param1, float param2, float param3, float param4, float param5, float param6);
+    // revert settings to defaults
+    virtual void useDefaults() { return; }
 
-    // validate driver parameters
-    virtual bool validateParameters(float param1, float param2, float param3, float param4, float param5, float param6);
+    // returns the number of axis parameters
+    virtual uint8_t getParameterCount() { return 0; }
+
+    // returns the specified axis parameter
+    virtual AxisParameter* getParameter(uint8_t number) { UNUSED(number); return &invalid; }
+
+    // check if axis parameter is valid
+    virtual bool parameterIsValid(AxisParameter* parameter, bool next = false);
 
     // set microstep mode for tracking
-    virtual void modeMicrostepTracking();
+    virtual void modeMicrostepTracking() {}
 
     // set microstep mode for slewing
-    virtual int modeMicrostepSlewing();
+    virtual int modeMicrostepSlewing() { return 1; }
 
     // set decay mode for tracking
-    virtual void modeDecayTracking();
+    virtual void modeDecayTracking() {}
 
     // set decay mode for slewing
-    virtual void modeDecaySlewing();
+    virtual void modeDecaySlewing() {}
 
     // get microstep ratio for slewing
     inline int getMicrostepRatio() { return microstepRatio; }
+
+    // get microstep mode used for tracking
+    inline int getMicrostepMode() { return normalizedMicrosteps; }
 
     // update status info. for driver
     virtual void updateStatus();
@@ -118,13 +72,37 @@ class StepDirDriver {
     inline DriverStatus getStatus() { return status; }
 
     // secondary way to power down not using the enable pin
-    virtual bool enable(bool state) { UNUSED(state); return false; }
+    // default assume the driver is always enabled, i.e. no control
+    virtual bool enable(bool state) { UNUSED(state); return true; }
+
+    // sets frequency corrosponding to the fastest allowed slew rate
+    // \param frequency: rate of motion in steps per second
+    void setFrequencyMax(float frequency) { velocityMax = frequency; }
 
     // calibrate the motor driver if required
     virtual void calibrateDriver() {}
 
+    // determine if this motor can detect a stall
+    virtual bool hasStallDetect() const { return false; }
+
+    // check to if the motor is stalled
+    virtual bool isStalled(float stepsPerSec, double axisPosition = NAN) {
+      (void)stepsPerSec;
+      (void)axisPosition;
+      return false;
+    }
+
+    // reset any internal stall-detect state (baseline, latch, etc.)
+    virtual void stallDetectReset() {}
+
+    // get live StallGuard telemetry if supported
+    virtual bool getStallGuardTelemetry(char *reply, size_t replySize) { UNUSED(reply); UNUSED(replySize); return false; }
+
     // get the pulse width in nanoseconds, if unknown (-1) returns 2000 nanoseconds
     long getPulseWidth();
+
+    // get the driver name
+    virtual const char* name();
 
     // true if switching microstep modes at low speed is allowed
     bool modeSwitchAllowed = false;
@@ -132,19 +110,17 @@ class StepDirDriver {
     // true if switching microstep modes at high speed is allowed
     bool modeSwitchFastAllowed = false;
 
-    StepDirDriverSettings settings;
-
   protected:
     // read status from driver
-    virtual void readStatus();
+    virtual void readStatus() {}
+
+    // different models of stepper drivers have different bit settings for microsteps
+    // translate the human readable microsteps in the configuration to mode bit settings
+    // returns bit code (0 to 7) or OFF if microsteps is not supported or unknown
+    int subdivisionsToCode(long microsteps);
 
     uint8_t axisNumber;
     char axisPrefix[32]; // prefix for debug messages
-
-    int16_t currentMax = 0;
-    float rSense = 0.11F;
-    int16_t user_currentMax = 0;
-    float user_rSense = 0.0F;
 
     DriverStatus status = {false, {false, false}, {false, false}, false, false, false, false};
     #if DEBUG != OFF
@@ -152,18 +128,26 @@ class StepDirDriver {
     #endif
     unsigned long timeLastStatusUpdate = 0;
 
-    const int16_t* microsteps;
+    const StepDirDriverPins *Pins;
+
+    int16_t driverModel = 0;
+    int16_t statusMode;
+    int16_t normalizedMicrosteps;
+    int16_t normalizedMicrostepsSlewing;
+    int16_t normalizedDecay;
+    int16_t normalizedDecaySlewing;
     int16_t microstepRatio = 1;
     int16_t microstepCode = OFF;
     int16_t microstepCodeSlewing = OFF;
 
-    const StepDirDriverPins *Pins;
+    float velocityMax = 1.0F; // frequency corrosponding to the fastest allowed slew rate, in microsteps/s
 
-  private:
-    // different models of stepper drivers have different bit settings for microsteps
-    // translate the human readable microsteps in the configuration to mode bit settings
-    // returns bit code (0 to 7) or OFF if microsteps is not supported or unknown
-    int subdivisionsToCode(long microsteps);
+    // runtime adjustable settings
+    AxisParameter invalid           = {NAN, NAN, NAN, NAN, NAN, AXP_INVALID, ""};
+    AxisParameter microsteps        = {NAN, NAN, NAN, 1, 256, AXP_POW2, AXPN_MICROSTEPS};
+    AxisParameter microstepsSlewing = {NAN, NAN, NAN, 1, 256, AXP_POW2, AXPN_MICROSTEPS_GOTO};
+    AxisParameter decay             = {NAN, NAN, NAN, DRIVER_DECAY_MODE_FIRST, DRIVER_DECAY_MODE_LAST, AXP_DECAY, AXPN_DECAY_MODE};
+    AxisParameter decaySlewing      = {NAN, NAN, NAN, DRIVER_DECAY_MODE_FIRST, DRIVER_DECAY_MODE_LAST, AXP_DECAY, AXPN_DECAY_MODE_GOTO};
 };
 
 #endif

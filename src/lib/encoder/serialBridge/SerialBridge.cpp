@@ -1,6 +1,8 @@
 // Serial bridge encoder
 
 #include "SerialBridge.h"
+#include <errno.h>
+#include <stdlib.h>
 
 #if (AXIS1_ENCODER == SERIAL_BRIDGE || AXIS2_ENCODER == SERIAL_BRIDGE || AXIS3_ENCODER == SERIAL_BRIDGE || \
      AXIS4_ENCODER == SERIAL_BRIDGE || AXIS5_ENCODER == SERIAL_BRIDGE || AXIS6_ENCODER == SERIAL_BRIDGE || \
@@ -17,31 +19,52 @@ bool _serial_bridge_initialized = false;
 
 SerialBridge::SerialBridge(int16_t axis) {
   if (axis < 1 || axis > 9) return;
-  ready = true;
   
   this->axis = axis;
-  axis--;
-  this->channel[0] = '1' + axis;
+
+  this->channel[0] = '0' + axis;
+}
+
+bool SerialBridge::init() {
+  if (ready) return true;
+  if (!Encoder::init()) return false;
+
+  ready = true;
+  return true;
 }
 
 int32_t SerialBridge::read() {
   if (!ready) return 0;
 
-  if (millis() - lastReadMillis > 10) {
-    count = raw();
-    lastReadMillis = millis();
+  const unsigned long now = millis();
+  if (now - lastReadMillis > 10U) {
+    int32_t position;
+    if (getCount(position)) {
+      count = position;
+
+      #if ENCODER_VELOCITY == ON
+        velNoteSampledCount(count);
+      #endif
+    }
+
+    lastReadMillis = now;
   }
 
-  return count + offset;
+  return count + index;
 }
 
-void SerialBridge::write(int32_t count) {
+void SerialBridge::write(int32_t position) {
   if (!ready) return;
 
-  offset = count - raw();
+  int32_t newCount;
+  if (getCount(newCount)) {
+    count = newCount;
+    index = position - newCount;
+    lastReadMillis = millis();
+  }
 }
 
-int32_t SerialBridge::raw() {
+bool SerialBridge::getCount(int32_t &position) {
   if (!_serial_bridge_initialized) {
     #if defined(SERIAL_ENCODER_RX) && defined(SERIAL_ENCODER_TX) && !defined(SERIAL_ENCODER_RXTX_SET)
       SERIAL_ENCODER.begin(SERIAL_ENCODER_BAUD, SERIAL_8N1, SERIAL_ENCODER_RX, SERIAL_ENCODER_TX);
@@ -52,29 +75,41 @@ int32_t SerialBridge::raw() {
     _serial_bridge_initialized = true;
   }
 
+  // Discard leftover data before requesting this axis's next count.
+  while (SERIAL_ENCODER.available() > 0) { if (SERIAL_ENCODER.read() < 0) break; }
   SERIAL_ENCODER.print(channel);
   
-  char c;
   char result[32] = "";
-  int index = 0;
+  int i = 0;
+  bool complete = false;
+  bool valid = true;
   unsigned long start = millis();
-  errorDetected = false;
-  do {
-    if (SERIAL_ENCODER.available()) c = SERIAL_ENCODER.read(); else c = 'x';
-    if ((c >= '0' && c <= '9') || c == '-') {
-      result[index++] = c;
-      result[index] = 0;
-    }
-    if (c == 'E') errorDetected = true;
-  } while (c != 13 && (millis() - start) < 4 && index < 16);
-
-  if (strlen(result) > 0) {
-    return atoi(result) + origin;
-  } else {
-    DLF("WRN: SerialBridge raw(), timed out!");
-    error++;
-    return 0  + origin;
+  while (millis() - start < 4U) {
+    if (!SERIAL_ENCODER.available()) continue;
+    int c = SERIAL_ENCODER.read();
+    if (c < 0) continue;
+    if (c == '\r') { complete = true; break; }
+    if (!((c >= '0' && c <= '9') || (i == 0 && (c == '-' || c == '+')))) valid = false;
+    if (i >= (int)sizeof(result) - 1) { valid = false; continue; }
+    result[i++] = (char)c;
+    result[i] = 0;
   }
-} 
+
+  if (complete && valid && i > 0) {
+    char *end;
+    errno = 0;
+    long value = strtol(result, &end, 10);
+    if (end != result && *end == 0 && errno != ERANGE && value >= INT32_MIN && value <= INT32_MAX) {
+      position = (int32_t)value;
+      errorDetected = false;
+      return true;
+    }
+  }
+
+  DLF("WRN: SerialBridge getCount(), invalid or incomplete reply!");
+  errorDetected = true;
+  error++;
+  return false;
+}
 
 #endif

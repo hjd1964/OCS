@@ -7,57 +7,81 @@
   #include "../../../libApp/cmd/Cmd.h"
 
   CmdServer::CmdServer(uint32_t port, long clientTimeoutMs, bool persist) {
+    cmdSvr = nullptr;
+    cmdBuffer[0] = 0;
+    cmdBufferPos = 0;
+    cmdBufferOverflow = false;
+    clientEndTimeMs = 0;
     this->clientTimeoutMs = clientTimeoutMs;
     this->persist = persist;
     this->port = port;
   }
 
   void CmdServer::begin() {
-    cmdSvr = new WiFiServer(port);
+    if (cmdSvr == nullptr) cmdSvr = new WiFiServer(port);
+    if (cmdSvr == nullptr) { DLF("ERR: CmdServer, couldn't allocate WiFi server!"); return; }
     cmdSvr->begin();
     cmdSvr->setNoDelay(true);
   }
 
   void CmdServer::handleClient() {
-    // disconnect client
-    if (cmdSvrClient && !cmdSvrClient.connected()) cmdSvrClient.stop();
-    if (cmdSvrClient && (long)(clientEndTimeMs - millis()) < 0) cmdSvrClient.stop();
+    if (cmdSvr == nullptr) return;
+    const unsigned long now = millis();
+
+    // drop stale client socket (disconnected or timed out/hung)
+    if (cmdSvrClient &&
+       (!cmdSvrClient.connected() || (long)(clientEndTimeMs - now) < 0)) {
+      cmdSvrClient.stop();
+      // ESP8266 stop() can retain unread data, leaving operator bool() true.
+      // Release the client context so this port can accept another connection.
+      cmdSvrClient = WiFiClient();
+      cmdBuffer[0] = 0;
+      cmdBufferPos = 0;
+      cmdBufferOverflow = false;
+    }
 
     // new client
     if (!cmdSvrClient && cmdSvr->hasClient()) {
-      // find free/disconnected spot
       cmdSvrClient = cmdSvr->available();
-      clientEndTimeMs = millis() + (unsigned long)clientTimeoutMs;
+      if (cmdSvrClient) {
+        clientEndTimeMs = now + clientTimeoutMs;
+        cmdBuffer[0] = 0;
+        cmdBufferPos = 0;
+        cmdBufferOverflow = false;
+      }
     }
 
     // check clients for data, if found get the command, pass to OnStep and pickup the response, then return the response to client
     while (cmdSvrClient && cmdSvrClient.connected() && cmdSvrClient.available() > 0) {
-      static char cmdBuffer[40] = "";
-      static int cmdBufferPos = 0;
-
       // still active? push back disconnect
-      if (persist) clientEndTimeMs = millis() + (unsigned long)clientTimeoutMs;
+      if (persist) clientEndTimeMs = millis() + clientTimeoutMs;
 
       // get the data
-      byte b = cmdSvrClient.read();
-      
-      // insert into the command buffer
-      cmdBuffer[cmdBufferPos] = b;
-      cmdBufferPos++;
-      if (cmdBufferPos > 39) cmdBufferPos = 39;
+      int c = cmdSvrClient.read();
+      if (c < 0 || c > 255) break;
+
+      // Reject the entire frame on overflow or NUL, then resynchronize at its terminator.
+      if (cmdBufferOverflow || c == 0 || cmdBufferPos >= (int)sizeof(cmdBuffer) - 1) {
+        cmdBufferOverflow = c != '#';
+        cmdBuffer[0] = 0;
+        cmdBufferPos = 0;
+        tasks.yield();
+        continue;
+      }
+
+      cmdBuffer[cmdBufferPos++] = (char)c;
       cmdBuffer[cmdBufferPos] = 0;
 
       // send cmd and pickup the response
-      if (b == '#' || (strlen(cmdBuffer) == 1 && b == (char)6)) {
-        char result[40] = "";
+      if (c == '#' || (strlen(cmdBuffer) == 1 && c == (char)6)) {
+        char result[80] = "";
 
         onStep.processCommand(cmdBuffer, result, cmdTimeout); 
 
         // pickup response
         if (strlen(result) > 0) {
           if (cmdSvrClient && cmdSvrClient.connected()) {
-            cmdSvrClient.print(result);
-            delay(2);
+            cmdSvrClient.print(result); // there was a delay(2); after this
           }
         }
 

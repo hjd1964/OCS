@@ -28,24 +28,25 @@
   #endif
 #endif
 
+#ifndef EthernetStationCount
+  // number of ethernet stations supported, between 1 and 6
+  #define EthernetStationCount 1
+#endif
+
+#define EthernetStationSize 36
 typedef struct EthernetStationSettings {
   char host[32];
   uint8_t target[4];
 } EthernetStationSettings;
 
-#ifndef EthernetStationCount
-  // number of ethernet stations supported, between 1 and 6
-  #define EthernetStationCount 1
-#endif
-#define EthernetSettingsSize (72 + 36*EthernetStationCount)
+#define EthernetSettingsSize 55
 typedef struct EthernetSettings {
   char masterPassword[32];
 
   unsigned char mac[6];
   bool dhcpEnabled;
-  IPAddress ip, dns, gw, sn;
+  uint8_t ip[4], dns[4], gw[4], sn[4];
 
-  EthernetStationSettings station[EthernetStationCount];
 } EthernetSettings;
 
 class EthernetManager {
@@ -56,11 +57,17 @@ class EthernetManager {
     // resets Ethernet
     void restart();
 
+    // Acquire/maintain DHCP without resetting the interface on link loss.
+    void poll();
+
+    // True once an address is configured; listeners can then use hardware sockets.
+    bool isReady() const;
+
     // Ethernet disconnect is ignored!
     void disconnect();
 
     // set the currently active station
-    // \param number from 1 to WifiStationCount
+    // \param number from 1 to EthernetStationCount
     void setStation(int number);
 
     void readSettings();
@@ -79,8 +86,25 @@ class EthernetManager {
       PASSWORD_DEFAULT,
       MAC,
       STA_DHCP_ENABLED,
-      STA_IP_ADDR, STA_GW_ADDR, STA_GW_ADDR, STA_SN_MASK,
-      {
+      STA_IP_ADDR, STA_GW_ADDR, STA_GW_ADDR, STA_SN_MASK
+    };
+
+    // Hardware initialized; a cable and DHCP address may become available later.
+    bool active = false;
+    bool settingsReady = false;
+  private:
+    uint8_t pollHandle = 0;
+    bool dhcpReady = false;
+    unsigned long nextDhcpAttemptMs = 0;
+    #if OPERATIONAL_MODE == ETHERNET_TEENSY41
+      bool staticConfigPending = false;
+    #endif
+    #if MDNS_SERVER == ON
+      // Retain a successful task; a failed allocation can be tried on later init().
+      uint8_t mdnsPollHandle = 0;
+    #endif
+
+    EthernetStationSettings station[EthernetStationCount] = {
       #if EthernetStationCount > 0
         {STA1_HOST_NAME, STA1_TARGET_IP_ADDR},
       #endif
@@ -99,12 +123,7 @@ class EthernetManager {
       #if EthernetStationCount > 5
         {STA6_HOST_NAME, STA6_TARGET_IP_ADDR},
       #endif
-      }
     };
-
-    bool active = false;
-    bool settingsReady = false;
-  private:
 };
 
 extern EthernetManager ethernetManager;

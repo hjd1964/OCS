@@ -25,108 +25,112 @@
   };
 #endif
 
-bool ServoDriver::init() {
+ServoDriver::ServoDriver(uint8_t axisNumber, const ServoPins *Pins, const ServoSettings *Settings) {
+  if (axisNumber < 1 || axisNumber > 9) return;
+
+  this->axisNumber = axisNumber;
+
+  this->Pins = Pins;
+  if (Pins != NULL) {
+    enablePin = Pins->enable;
+    enabledState = Pins->enabledState;
+    faultPin = Pins->fault;
+  }
+
+  this->Settings = Settings;
+  driverModel = Settings->model;
+  statusMode = Settings->status;
+
+  acceleration.valueDefault = Settings->acceleration;
+  zeroDeadband.valueDefault = 0.0F;
+}
+
+bool ServoDriver::init(bool reverse) {
   #if DEBUG == VERBOSE
-    VF("MSG:"); V(axisPrefix); VF("init model "); VL(SERVO_DRIVER_NAME[model - SERVO_DRIVER_FIRST]);
+    VF("MSG:"); V(axisPrefix); VF("init model "); VL(SERVO_DRIVER_NAME[driverModel - SERVO_DRIVER_FIRST]);
     VF("MSG:"); V(axisPrefix); VF("en=");
     if (enablePin == OFF) { VLF("OFF"); } else
     if (enablePin == SHARED) { VLF("SHARED"); } else { VL(enablePin); }
   #endif
 
-  // get the maximum current and Rsense for this axis
-  user_currentMax = 0;
-  switch (axisNumber) {
-    case 1:
-      #ifdef AXIS1_DRIVER_RSENSE
-        user_rSense = AXIS1_DRIVER_RSENSE;
-      #endif
-      #ifdef AXIS1_DRIVER_MAX_CURRENT
-        user_currentMax = AXIS1_DRIVER_MAX_CURRENT;
-      #endif
-    break;
-    case 2:
-      #ifdef AXIS2_DRIVER_RSENSE
-        user_rSense = AXIS2_DRIVER_RSENSE;
-      #endif
-      #ifdef AXIS2_DRIVER_MAX_CURRENT
-        user_currentMax = AXIS2_DRIVER_MAX_CURRENT;
-      #endif
-    break;
-    case 3:
-      #ifdef AXIS3_DRIVER_RSENSE
-        user_rSense = AXIS3_DRIVER_RSENSE;
-      #endif
-      #ifdef AXIS3_DRIVER_MAX_CURRENT
-        user_currentMax = AXIS3_DRIVER_MAX_CURRENT;
-      #endif
-    break;
-    case 4:
-      #ifdef AXIS4_DRIVER_RSENSE
-        user_rSense = AXIS4_DRIVER_RSENSE;
-      #endif
-      #ifdef AXIS4_DRIVER_MAX_CURRENT
-        user_currentMax = AXIS4_DRIVER_MAX_CURRENT;
-      #endif
-    break;
-    case 5:
-      #ifdef AXIS5_DRIVER_RSENSE
-        user_rSense = AXIS5_DRIVER_RSENSE;
-      #endif
-      #ifdef AXIS5_DRIVER_MAX_CURRENT
-        user_currentMax = AXIS5_DRIVER_MAX_CURRENT;
-      #endif
-    break;
-    case 6:
-      #ifdef AXIS6_DRIVER_RSENSE
-        user_rSense = AXIS6_DRIVER_RSENSE;
-      #endif
-      #ifdef AXIS6_DRIVER_MAX_CURRENT
-        user_currentMax = AXIS6_DRIVER_MAX_CURRENT;
-      #endif
-    break;
-    case 7:
-      #ifdef AXIS7_DRIVER_RSENSE
-        user_rSense = AXIS7_DRIVER_RSENSE;
-      #endif
-      #ifdef AXIS7_DRIVER_MAX_CURRENT
-        user_currentMax = AXIS7_DRIVER_MAX_CURRENT;
-      #endif
-    break;
-    case 8:
-      #ifdef AXIS8_DRIVER_RSENSE
-        user_rSense = AXIS8_DRIVER_RSENSE;
-      #endif
-      #ifdef AXIS8_DRIVER_MAX_CURRENT
-        user_currentMax = AXIS8_DRIVER_MAX_CURRENT;
-      #endif
-    break;
-    case 9:
-      #ifdef AXIS9_DRIVER_RSENSE
-        user_rSense = AXIS9_DRIVER_RSENSE;
-      #endif
-      #ifdef AXIS9_DRIVER_MAX_CURRENT
-        user_currentMax = AXIS9_DRIVER_MAX_CURRENT;
-      #endif
-    break;
-    default:
-      user_rSense = 0;
-      user_currentMax = 0;
-    break;
+  // init default driver control pins
+  if (enablePin != OFF && enablePin != SHARED) {
+    pinModeEx2(enablePin, OUTPUT, !enabledState);
   }
 
-  // init default driver control pins
-  if (enablePin != SHARED) {
-    pinModeEx(enablePin, OUTPUT);
-    digitalWriteEx(enablePin, !enabledState);
-  }
+  // PE/EE use an active-low fault pin; other drivers read status over their interface.
+  if (statusMode == ON && (driverModel == SERVO_PE || driverModel == SERVO_EE)) statusMode = LOW;
+  if ((statusMode == LOW || statusMode == HIGH) && faultPin == OFF) statusMode = OFF;
+  status.active = statusMode != OFF;
+  if (statusMode == LOW) pinModeEx(faultPin, INPUT_PULLUP);
+  #ifdef PULLDOWN
+    if (statusMode == HIGH) pinModeEx(faultPin, INPUT_PULLDOWN);
+  #else
+    if (statusMode == HIGH) pinModeEx(faultPin, INPUT);
+  #endif
+
+  reversed = reverse;
 
   return true;
+}
+
+void ServoDriver::enable(bool state) {
+  enabled = state;
+
+  // Only touch a real, dedicated enable pin
+  if (enablePin != OFF && enablePin != SHARED) {
+    digitalWriteEx(enablePin, state ? enabledState : !enabledState);
+  }
+
+  // Default behavior: if disabled, force ramp to 0 so outputs converge quickly
+  if (!state) velocityRamp = 0.0F;
+}
+
+void ServoDriver::setFrequencyMax(float frequency) {
+  velocityMax = frequency;
+  InvVelocityMax = 1.0F/frequency;
+
+  normalizedAcceleration = (acceleration.value/100.0F)*velocityMax;
+  accelerationFs = normalizedAcceleration/FRACTIONAL_SEC;
+
+  // show velocity control settings
+  VF("MSG:"); V(axisPrefix); VF("Vmax="); V(velocityMax); VLF(" steps/s");
+  VF("MSG:"); V(axisPrefix); VF("Acceleration="); V(acceleration.value); VF("%/s/s ("); V(accelerationFs); VLF(" steps/s/fs)");
+}
+
+float ServoDriver::setMotorVelocity(float velocity) {
+  if (!enabled) velocity = 0.0F;
+
+  if (zeroDeadband.value > 0.0F && fabsf(velocity) < zeroDeadband.value) velocity = 0.0F;
+
+  if (velocity > velocityMax) velocity = velocityMax; else
+  if (velocity < -velocityMax) velocity = -velocityMax;
+
+  if(bypassAccelOnTracking)
+    velocityRamp = velocity;
+  else {
+    // ramp velocity
+    if (velocity > velocityRamp) {
+      velocityRamp += accelerationFs;
+      if (velocityRamp > velocity) velocityRamp = velocity;
+    } else
+    if (velocity < velocityRamp) {
+      velocityRamp -= accelerationFs;
+      if (velocityRamp < velocity) velocityRamp = velocity;
+    }
+  }
+
+  if (velocityRamp >= 0.0F) motorDirection = DIR_FORWARD; else motorDirection = DIR_REVERSE;
+
+  return velocityRamp;
 }
 
 // update status info. for driver
 void ServoDriver::updateStatus() {
   if (statusMode == ON) {
-    if ((long)(millis() - timeLastStatusUpdate) > 200) {
+    const unsigned long now = millis();
+
+    if (now - timeLastStatusUpdate > 200U) {
       readStatus();
 
       // open load indication is not reliable in standstill
@@ -135,8 +139,11 @@ void ServoDriver::updateStatus() {
           status.overTemperatureWarning ||
           status.overTemperature) status.fault = true; else status.fault = false;
 
-      timeLastStatusUpdate = millis();
+      timeLastStatusUpdate = now;
     }
+  } else
+  if (statusMode == LOW || statusMode == HIGH) {
+    status.fault = digitalReadEx(faultPin) == statusMode;
   }
 
   #if DEBUG == VERBOSE
@@ -150,14 +157,14 @@ void ServoDriver::updateStatus() {
         (status.standstill                != lastStatus.standstill) ||
         (status.fault                     != lastStatus.fault)) {
       VF("MSG:"); V(axisPrefix); VF("status change ");
-      VF("SGA"); if (status.outputA.shortToGround) VF("< "); else VF(". "); 
-      VF("OLA"); if (status.outputA.openLoad) VF("< "); else VF(". "); 
-      VF("SGB"); if (status.outputB.shortToGround) VF("< "); else VF(". "); 
-      VF("OLB"); if (status.outputB.openLoad) VF("< "); else VF(". "); 
-      VF("OTP"); if (status.overTemperatureWarning) VF("< "); else VF(". "); 
-      VF("OTE"); if (status.overTemperature) VF("< "); else VF(". "); 
-      VF("SST"); if (status.standstill) VF("< "); else VF(". "); 
-      VF("FLT"); if (status.fault) VLF("<"); else VLF("."); 
+      VF("SGA"); if (status.outputA.shortToGround) VF("< "); else VF(". ");
+      VF("OLA"); if (status.outputA.openLoad) VF("< "); else VF(". ");
+      VF("SGB"); if (status.outputB.shortToGround) VF("< "); else VF(". ");
+      VF("OLB"); if (status.outputB.openLoad) VF("< "); else VF(". ");
+      VF("OTP"); if (status.overTemperatureWarning) VF("< "); else VF(". ");
+      VF("OTE"); if (status.overTemperature) VF("< "); else VF(". ");
+      VF("SST"); if (status.standstill) VF("< "); else VF(". ");
+      VF("FLT"); if (status.fault) VLF("<"); else VLF(".");
     }
     lastStatus = status;
   #endif

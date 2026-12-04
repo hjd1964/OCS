@@ -8,6 +8,8 @@
 
 #ifdef MOTOR_PRESENT
 
+AxesRevert revert = {true, false, false, false, false, false, false, false, false, false, false};
+
 Axis *axisWrapper[9];
 IRAM_ATTR void axisWrapper1() { axisWrapper[0]->poll(); }
 IRAM_ATTR void axisWrapper2() { axisWrapper[1]->poll(); }
@@ -19,15 +21,11 @@ IRAM_ATTR void axisWrapper7() { axisWrapper[6]->poll(); }
 IRAM_ATTR void axisWrapper8() { axisWrapper[7]->poll(); }
 IRAM_ATTR void axisWrapper9() { axisWrapper[8]->poll(); }
 
-Axis::Axis(uint8_t axisNumber, const AxisPins *pins, const AxisSettings *settings, const AxisMeasure axisMeasure, float targetTolerance) {
+Axis::Axis(uint8_t axisNumber, const AxisPins *pins, const AxisSettings *Settings, const AxisMeasure axisMeasure, float targetTolerance) {
   axisPrefix[5] = '0' + axisNumber;
   this->axisNumber = axisNumber;
 
   this->pins = pins;
-  this->settings.stepsPerMeasure = settings->stepsPerMeasure;
-  this->settings.reverse = settings->reverse;
-  this->settings.limits = settings->limits;
-  backlashFreq = settings->backlashFreq;
 
   // attach the function pointers to the callbacks
   axisWrapper[axisNumber - 1] = this;
@@ -43,67 +41,145 @@ Axis::Axis(uint8_t axisNumber, const AxisPins *pins, const AxisSettings *setting
     case 9: callback = axisWrapper9; break;
   }
 
+  unitsRadians = false;
   switch (axisMeasure) {
-    case AXIS_MEASURE_UNKNOWN: strcpy(unitsStr, "?"); unitsRadians = false; break;
-    case AXIS_MEASURE_MICRONS: strcpy(unitsStr, "um"); unitsRadians = false; break;
-    case AXIS_MEASURE_DEGREES: strcpy(unitsStr, " deg"); unitsRadians = false; break;
-    case AXIS_MEASURE_RADIANS: strcpy(unitsStr, " deg"); unitsRadians = true;  break;
+    case AXIS_MEASURE_MICRONS:
+      strcpy(unitsStr, "um");
+      stepsPerMeasure = &stepsPerMicron;
+      minMeasure = &minMicrons;
+      maxMeasure = &maxMicrons;
+    break;
+    case AXIS_MEASURE_RADIANS:
+      strcpy(unitsStr, " deg");
+      stepsPerMeasure = &stepsPerRadian;
+      minMeasure = &minRadians;
+      maxMeasure = &maxRadians;
+      unitsRadians = true;
+    break;
+    case AXIS_MEASURE_UNKNOWN:
+    case AXIS_MEASURE_DEGREES:
+    default:
+      strcpy(unitsStr, " deg");
+      stepsPerMeasure = &stepsPerDegree;
+      minMeasure = &minDegrees;
+      maxMeasure = &maxDegrees;
+    break;
   }
+
+  if (stepsPerMeasure != NULL) {
+    stepsPerMeasure->valueDefault = Settings->stepsPerMeasure;
+    stepsPerMeasureDefault = Settings->stepsPerMeasure;
+    minMeasure->valueDefault = Settings->limits.min;
+    maxMeasure->valueDefault = Settings->limits.max;
+  }
+
+  backlashFreq = Settings->backlashFreq;
 
   this->targetTolerance = targetTolerance;
 }
 
 bool Axis::init(Motor *motor) {
+  if (initialized) return this->motor == motor;
   this->motor = motor;
-  motor->getDefaultParameters(&settings.param1, &settings.param2, &settings.param3, &settings.param4, &settings.param5, &settings.param6);
-  AxisStoredSettings defaultSettings = settings;
 
-  // check for reverting axis settings in NV
-  if (!nv.hasValidKey()) {
-    VF("MSG:"); V(axisPrefix); VLF("writing defaults to NV");
-    uint16_t axesToRevert = nv.readUI(NV_AXIS_SETTINGS_REVERT);
-    bitSet(axesToRevert, axisNumber);
-    nv.write(NV_AXIS_SETTINGS_REVERT, axesToRevert);
+  // get default parameter values
+  AxisStoredSettings nvAxisSettings = {};
+  nvAxisSettings.revert = true;
+  nvAxisSettings.stepsPerMeasure = stepsPerMeasureDefault;
+  for (int i = 1; i <= getParameterCount(); i++) {
+    #if DEBUG == VERBOSE
+      const char* axpn[26] = {AXPN_1, AXPN_2, AXPN_3, AXPN_4, AXPN_5, AXPN_6, AXPN_7, AXPN_8, AXPN_9, AXPN_10,
+      AXPN_11, AXPN_12, AXPN_13, AXPN_14, AXPN_15, AXPN_16, AXPN_17, AXPN_18, AXPN_19, AXPN_20, AXPN_21, AXPN_22,
+      AXPN_23, AXPN_24, AXPN_25, AXPN_26};
+      VF("MSG:"); V(axisPrefix); VF("found parameter \"");
+      if (getParameter(i)->name[0] == '$') {
+        char number[3] = "";
+        number[0] = getParameter(i)->name[1];
+        number[1] = getParameter(i)->name[2];
+        number[2] = 0;
+        V(axpn[atoi(number) - 1]);
+      } else { V(getParameter(i)->name); }
+      VF("\" with default value "); VL(getParameter(i)->valueDefault);
+    #endif
+    getParameter(i)->value = getParameter(i)->valueDefault;
+    getParameter(i)->valueNv = getParameter(i)->valueDefault;
+    nvAxisSettings.value[i - 1] = getParameter(i)->valueDefault;
   }
 
-  // write axis settings to NV
-  // NV_AXIS_SETTINGS_REVERT bit 0 = settings at compile (0) or run time (1), bits 1 to 9 = reset axis n on next boot
-  if (AxisStoredSettingsSize < sizeof(AxisStoredSettings)) { nv.initError = true; DF("ERR:"); D(axisPrefix); DLF("AxisStoredSettingsSize error"); return false; }
-  uint16_t axesToRevert = nv.readUI(NV_AXIS_SETTINGS_REVERT);
-  if (!(axesToRevert & 1)) bitSet(axesToRevert, axisNumber);
-  uint16_t nvAxisSettingsBase = NV_AXIS_SETTINGS_BASE + (axisNumber - 1)*AxisStoredSettingsSize;
-  if (bitRead(axesToRevert, axisNumber) || nv.isNull(nvAxisSettingsBase, sizeof(AxisStoredSettings))) {
-    VF("MSG:"); V(axisPrefix); VLF("reverting settings to Config.h defaults");
-    nv.updateBytes(nvAxisSettingsBase, &settings, sizeof(AxisStoredSettings));
-  }
-  bitClear(axesToRevert, axisNumber);
-  nv.write(NV_AXIS_SETTINGS_REVERT, axesToRevert);
-
-  // read axis settings from NV
-  nv.readBytes(nvAxisSettingsBase, &settings, sizeof(AxisStoredSettings));
-
-  // special ODrive case, a way to pass the stepsPerMeasure to it
-  if (motor->getParameterTypeCode() == 'O') settings.param6 = settings.stepsPerMeasure;
-
-  // set parameters
-  if (!motor->setParameters(settings.param1, settings.param2, settings.param3, settings.param4, settings.param5, settings.param6)) {
-    DF("ERR:"); D(axisPrefix); DLF("setting parameters failed!"); return false;
-  }
-
-  // check parameters
-  if (!validateAxisSettings(axisNumber, settings)) {
-    VF("MSG:"); V(axisPrefix); VLF("settings validation failed reverting settings to Config.h defaults");
-    settings = defaultSettings;
-    nv.updateBytes(nvAxisSettingsBase, &settings, sizeof(AxisStoredSettings));
-    if (!validateAxisSettings(axisNumber, settings)) {
-      DF("ERR:"); D(axisPrefix); DLF("settings validation still failed!");
+  // check default parameters
+  for (int i = 1; i <= getParameterCount(); i++) {
+    if (!parameterIsValid(getParameter(i))) {
+      DF("ERR:"); D(axisPrefix); DF("default parameter# "); D(i); DLF(" validation failed!");
       return false;
     }
   }
 
+  // prepare the revert key
+  nvRevertKey = nv().kv().computeKey("AXIS_SETTINGS_REVERT");
+
+  // get the revert setting
+  if (!nv().kv().getOrInit(nvRevertKey, revert)) { DLF("WRN: init failed for AXIS_SETTINGS_REVERT"); };
+
+  // prepare the axis settings key for this axis
+  char keyStr[26];
+  snprintf(keyStr, sizeof(keyStr), "AXIS%u_SETTINGS", (unsigned)axisNumber);
+  nvKey = nv().kv().computeKey(keyStr);
+
+  // read axis settings from NV, unless we are reverting to defaults
+  if (!revert.all) {
+    if (getAxisRevert()) {
+       VF("MSG:"); V(axisPrefix); VLF("reverting settings on NV");
+       // Keep the reset pending until the defaults and the cleared flag are accepted.
+       if (nv().kv().put(nvKey, nvAxisSettings) == KvPartition::Status::Ok) {
+         const AxesRevert priorRevert = revert;
+         setAxisRevert(false);
+         if (nv().kv().put(nvRevertKey, revert) != KvPartition::Status::Ok) {
+           revert = priorRevert;
+           DF("WRN:"); D(axisPrefix); DLF("couldn't clear reset flag on NV; reset remains pending");
+         }
+       } else {
+         DF("WRN:"); D(axisPrefix); DLF("couldn't save defaults on NV; reset remains pending");
+       }
+     } else {
+       VF("MSG:"); V(axisPrefix); VLF("reading settings from NV");
+       if (!nv().kv().getOrInit(nvKey, nvAxisSettings)) { DF("WRN: init failed for "); DL(keyStr); }
+     }
+  } else {
+    nv().kv().del(nvKey);
+    VF("MSG:"); V(axisPrefix); VLF("revert all ignoring settings on NV");
+  }
+
+  // move NV stepsPerMeasure into parameter (special case of using a double)
+  stepsPerMeasureValue = nvAxisSettings.stepsPerMeasure;
+  stepsPerMeasureValueNv = nvAxisSettings.stepsPerMeasure;
+  getParameter(1)->value = nvAxisSettings.value[0];
+  getParameter(1)->valueNv = nvAxisSettings.value[0];
+
+  // Load the complete saved set before checking parameters that depend on each other.
+  for (int i = 2; i <= getParameterCount(); i++) {
+    getParameter(i)->value = nvAxisSettings.value[i - 1];
+    getParameter(i)->valueNv = nvAxisSettings.value[i - 1];
+  }
+
+  if (!parameterIsValid(getParameter(1))) {
+    DF("WRN:"); D(axisPrefix); DLF("parameter validation failed, reverting to default");
+    stepsPerMeasureValue = stepsPerMeasureDefault;
+    stepsPerMeasureValueNv = stepsPerMeasureDefault;
+    getParameter(1)->value = getParameter(1)->valueDefault;
+    getParameter(1)->valueNv = getParameter(1)->valueDefault;
+  }
+
+  // Validate the loaded values, reverting invalid parameters to their defaults.
+  for (int i = 2; i <= getParameterCount(); i++) {
+    if (!parameterIsValid(getParameter(i))) {
+      DF("WRN:"); D(axisPrefix); DLF("reverting parameter to default");
+      getParameter(i)->value = getParameter(i)->valueDefault;
+      getParameter(i)->valueNv = getParameter(i)->valueDefault;
+    }
+  }
+
   #if DEBUG == VERBOSE
-    VF("MSG:"); V(axisPrefix); VF("stepsPerMeasure="); V(settings.stepsPerMeasure);
-    V(", reverse="); if (settings.reverse == OFF) VLF("OFF"); else if (settings.reverse == ON) VLF("ON"); else VLF("?");
+    VF("MSG:"); V(axisPrefix); VF("stepsPerMeasure="); VL(stepsPerMeasureValue);
     VF("MSG:"); V(axisPrefix); VF("backlash takeup frequency set to ");
     if (unitsRadians) V(radToDegF(backlashFreq)); else V(backlashFreq);
     V(unitsStr); VLF("/s");
@@ -111,9 +187,15 @@ bool Axis::init(Motor *motor) {
 
   // activate home and limit sense
   VF("MSG:"); V(axisPrefix); VLF("adding any home and/or limit senses");
-  homeSenseHandle = sense.add(pins->home, pins->axisSense.homeInit, pins->axisSense.homeTrigger);
-  minSenseHandle = sense.add(pins->min, pins->axisSense.minMaxInit, pins->axisSense.minTrigger);
-  maxSenseHandle = sense.add(pins->max, pins->axisSense.minMaxInit, pins->axisSense.maxTrigger);
+  if (homeSenseHandle == 0) homeSenseHandle = sense.add(pins->home, pins->axisSense.homeInit, pins->axisSense.homeTrigger);
+  if (minSenseHandle == 0) minSenseHandle = sense.add(pins->min, pins->axisSense.minMaxInit, pins->axisSense.minTrigger);
+  if (maxSenseHandle == 0) maxSenseHandle = sense.add(pins->max, pins->axisSense.minMaxInit, pins->axisSense.maxTrigger);
+  if ((pins->axisSense.homeTrigger != OFF && homeSenseHandle == 0) ||
+      (pins->axisSense.minTrigger != OFF && minSenseHandle == 0) ||
+      (pins->axisSense.maxTrigger != OFF && maxSenseHandle == 0)) {
+    DF("ERR:"); D(axisPrefix); DLF("home/limit sense initialization failed!");
+    return false;
+  }
   #if LIMIT_SENSE_STRICT != ON
     commonMinMaxSense = pins->min != OFF && pins->min == pins->max;
   #endif
@@ -121,8 +203,7 @@ bool Axis::init(Motor *motor) {
   // setup motor
   if (!motor->init()) { DF("ERR:"); D(axisPrefix); DLF("no motor driver!"); return false; }
 
-  motor->setReverse(settings.reverse);
-  motor->setBacklashFrequencySteps(backlashFreq*settings.stepsPerMeasure);
+  motor->setBacklashFrequencySteps(backlashFreq*stepsPerMeasureValue);
 
   // start monitor
   VF("MSG:"); V(axisPrefix); VF("start motion controller task (rate "); V(FRACTIONAL_SEC_US); VF("us priority 1)... ");
@@ -137,7 +218,16 @@ bool Axis::init(Motor *motor) {
   }
   motor->monitorHandle = taskHandle;
 
+  initialized = true;
   return true;
+}
+
+AxisParameter* Axis::getParameter(uint8_t number) {
+  if (number == 0) { return motor->getParameter(number); } else
+  if (number == 1) { return stepsPerMeasure; } else
+  if (number == 2) { return minMeasure; } else
+  if (number == 3) { return maxMeasure; } else
+  if (number >= 4) { return motor->getParameter(number - 3); } else return NULL;
 }
 
 void Axis::enable(bool state) {
@@ -145,15 +235,15 @@ void Axis::enable(bool state) {
   motor->enable(enabled & !poweredDown);
 }
 
-void Axis::setPowerDownTime(int time) {
+void Axis::setPowerDownTime(uint32_t time) {
   if (time == 0) powerDownStandstill = false; else { powerDownStandstill = true; powerDownDelay = time; }
 }
 
-void Axis::setPowerDownOverrideTime(int time) {
+void Axis::setPowerDownOverrideTime(uint32_t time) {
   if (time == 0) powerDownOverride = false; else {
     if (poweredDown) {
       poweredDown = false;
-      motor->enable(true);
+      motor->enable(enabled);
     }
     powerDownOverride = true;
     powerDownOverrideEnds = millis() + time;
@@ -161,15 +251,15 @@ void Axis::setPowerDownOverrideTime(int time) {
 }
 
 void Axis::setBacklash(float value) {
-  if (autoRate == AR_NONE) motor->setBacklashSteps(round(value*settings.stepsPerMeasure));
+  if (autoRate == AR_NONE) motor->setBacklashSteps(round(value*stepsPerMeasureValue));
 }
 
 float Axis::getBacklash() {
-  return motor->getBacklashSteps()/settings.stepsPerMeasure;
+  return motor->getBacklashSteps()/stepsPerMeasureValue;
 }
 
 CommandError Axis::resetPosition(double value) {
-  return resetPositionSteps(lround(value*settings.stepsPerMeasure));
+  return resetPositionSteps(lround(value*stepsPerMeasureValue));
 }
 
 CommandError Axis::resetPositionSteps(long value) {
@@ -180,11 +270,11 @@ CommandError Axis::resetPositionSteps(long value) {
 }
 
 double Axis::getMotorPosition() {
-  return motor->getMotorPositionSteps()/settings.stepsPerMeasure;
+  return motor->getMotorPositionSteps()/stepsPerMeasureValue;
 }
 
 double Axis::getIndexPosition() {
-  return motor->getIndexPositionSteps()/settings.stepsPerMeasure;
+  return motor->getIndexPositionSteps()/stepsPerMeasureValue;
 }
 
 double distance(double c1, double c2) {
@@ -195,15 +285,15 @@ double distance(double c1, double c2) {
 
 double Axis::wrap(double value) {
   if (wrapEnabled) {
-    while (value > settings.limits.max) value -= wrapAmount;
-    while (value < settings.limits.min) value += wrapAmount;
+    while (value > maxMeasure->value) value -= wrapAmount;
+    while (value < minMeasure->value) value += wrapAmount;
   }
   return value;
 }
 
 double Axis::unwrap(double value) {
   if (wrapEnabled) {
-    double position = motor->getInstrumentCoordinateSteps()/settings.stepsPerMeasure;
+    double position = motor->getInstrumentCoordinateSteps()/stepsPerMeasureValue;
     while (value > position + wrapAmount/2.0L) value -= wrapAmount;
     while (value < position - wrapAmount/2.0L) value += wrapAmount;
   }
@@ -213,7 +303,7 @@ double Axis::unwrap(double value) {
 double Axis::unwrapNearest(double value) {
   if (wrapEnabled) {
     value = unwrap(value);
-    double instr = motor->getInstrumentCoordinateSteps()/settings.stepsPerMeasure;
+    double instr = motor->getInstrumentCoordinateSteps()/stepsPerMeasureValue;
 //    VF("MSG:"); V(axisPrefix);
 //    VF("unwrapNearest instr "); V(radToDeg(instr));
 //    VF(", before "); V(radToDeg(value));
@@ -226,44 +316,44 @@ double Axis::unwrapNearest(double value) {
 }
 
 void Axis::setInstrumentCoordinate(double value) {
-  setInstrumentCoordinateSteps(lround(unwrap(value)*settings.stepsPerMeasure));
+  setInstrumentCoordinateSteps(lround(unwrap(value)*stepsPerMeasureValue));
 }
 
 double Axis::getInstrumentCoordinate() {
-  return wrap(motor->getInstrumentCoordinateSteps()/settings.stepsPerMeasure);
+  return wrap(motor->getInstrumentCoordinateSteps()/stepsPerMeasureValue);
 }
 
 void Axis::setInstrumentCoordinatePark(double value) {
-  motor->setInstrumentCoordinateParkSteps(lround(unwrapNearest(value)*settings.stepsPerMeasure), settings.subdivisions);
+  motor->setInstrumentCoordinateParkSteps(lround(unwrapNearest(value)*stepsPerMeasureValue), motor->getSequencerSteps());
 }
 
 void Axis::setTargetCoordinatePark(double value) {
   motor->setFrequencySteps(0);
-  motor->setTargetCoordinateParkSteps(lround(unwrapNearest(value)*settings.stepsPerMeasure), settings.subdivisions);
+  motor->setTargetCoordinateParkSteps(lround(unwrapNearest(value)*stepsPerMeasureValue), motor->getSequencerSteps());
 }
 
 void Axis::setTargetCoordinate(double value) {
-  setTargetCoordinateSteps(lround(unwrapNearest(value)*settings.stepsPerMeasure));
+  setTargetCoordinateSteps(lround(unwrapNearest(value)*stepsPerMeasureValue));
 }
 
 double Axis::getTargetCoordinate() {
-  return wrap(motor->getTargetCoordinateSteps()/settings.stepsPerMeasure);
+  return wrap(motor->getTargetCoordinateSteps()/stepsPerMeasureValue);
 }
 
 bool Axis::atTarget() {
-  return labs(motor->getTargetDistanceSteps()) <= targetTolerance*settings.stepsPerMeasure;
+  return labs(motor->getTargetDistanceSteps()) <= targetTolerance*stepsPerMeasureValue;
 }
 
 bool Axis::nearTarget() {
-  return labs(motor->getTargetDistanceSteps()) < backlashFreq*settings.stepsPerMeasure;
+  return labs(motor->getTargetDistanceSteps()) < backlashFreq*stepsPerMeasureValue;
 }
 
 double Axis::getTargetDistance() {
-  return labs(motor->getTargetDistanceSteps())/settings.stepsPerMeasure;
+  return labs(motor->getTargetDistanceSteps())/stepsPerMeasureValue;
 }
 
 double Axis::getOriginOrTargetDistance() {
-  return motor->getOriginOrTargetDistanceSteps()/settings.stepsPerMeasure;
+  return motor->getOriginOrTargetDistanceSteps()/stepsPerMeasureValue;
 }
 
 void Axis::setSlewAccelerationRate(float mpsps) {
@@ -304,6 +394,7 @@ CommandError Axis::autoGoto(float frequency) {
   VF("MSG:"); V(axisPrefix);
   VF("autoGoto start ");
 
+  motionComplete = false;
   motor->markOriginCoordinateSteps();
   motor->setSynchronized(false);
   motor->setSlewing(true);
@@ -329,6 +420,7 @@ CommandError Axis::autoSlew(Direction direction, float frequency) {
   if (!isnan(frequency)) setFrequencySlew(frequency);
 
   VF("MSG:"); V(axisPrefix);
+  motionComplete = false;
   if (autoRate == AR_NONE) {
     motor->setSynchronized(true);
     motor->setSlewing(true);
@@ -366,6 +458,7 @@ CommandError Axis::autoSlewHome(unsigned long timeout) {
   if (motionError(DIR_BOTH)) return CE_SLEW_ERR_OUTSIDE_LIMITS;
   if (motorFault()) return CE_SLEW_ERR_HARDWARE_FAULT;
 
+  motionComplete = false;
   if (pins->axisSense.homeTrigger != OFF) {
     motor->setSynchronized(true);
     if (homingStage == HOME_NONE) homingStage = HOME_FAST;
@@ -415,6 +508,7 @@ void Axis::autoSlewStop() {
 void Axis::autoSlewAbort() {
   if (autoRate <= AR_RATE_BY_TIME_ABORT) return;
 
+  motionComplete = false;
   motor->setSynchronized(true);
 
   VF("MSG:"); V(axisPrefix); VLF("slew aborting");
@@ -490,6 +584,7 @@ void Axis::poll() {
         return;
       }
       if (atTarget()) {
+        motionComplete = true;
         motor->setSlewing(false);
         autoRate = AR_NONE;
         freq = 0.0F;
@@ -529,7 +624,10 @@ void Axis::poll() {
             VF("MSG:"); V(axisPrefix); VLF("autoSlewHome approach correction");
           }
         } else
-        if (homingStage == HOME_FINE) homingStage = HOME_NONE;
+        if (homingStage == HOME_FINE) {
+          homingStage = HOME_NONE;
+          motionComplete = true;
+        }
         if (homingStage != HOME_NONE) {
           float f = fabs(slewFreq)/6.0F;
           if (f < 0.0003F) f = 0.0003F;
@@ -562,6 +660,8 @@ void Axis::poll() {
 
   // respond to the motor disabling itself
   if (autoRate != AR_NONE && !motor->enabled) {
+    motionComplete = false;
+    homingStage = HOME_NONE;
     autoRate = AR_NONE;
     freq = 0.0F;
     VF("MSG:"); V(axisPrefix); VLF("motion stopped, motor disabled!");
@@ -574,6 +674,7 @@ void Axis::setFrequencyMin(float frequency) {
 
 void Axis::setFrequencyMax(float frequency) {
   maxFreq = frequency;
+  motor->setFrequencyMax(frequency*stepsPerMeasure->value);
 }
 
 void Axis::setFrequencySlew(float frequency) {
@@ -587,12 +688,14 @@ void Axis::setFrequencySlew(float frequency) {
 }
 
 void Axis::setFrequency(float frequency) {
+  const unsigned long now = millis();
+
   frequency *= scaleFreq;
   if (powerDownStandstill && frequency == 0.0F && baseFreq == 0.0F) {
     if (!poweredDown) {
-      if (!powerDownOverride || (long)(millis() - powerDownOverrideEnds) > 0) {
+      if (!powerDownOverride || (long)(now - powerDownOverrideEnds) > 0) {
         powerDownOverride = false;
-        if ((long)(millis() - powerDownTime) > 0) {
+        if ((long)(now - powerDownTime) > 0) {
           poweredDown = true;
           motor->enable(false);
         }
@@ -601,9 +704,9 @@ void Axis::setFrequency(float frequency) {
   } else {
     if (poweredDown) {
       poweredDown = false;
-      motor->enable(true);
+      motor->enable(enabled);
     }
-    powerDownTime = millis() + powerDownDelay;
+    powerDownTime = now + powerDownDelay;
   }
 
   if (frequency != 0.0F) {
@@ -619,9 +722,9 @@ void Axis::setFrequency(float frequency) {
   // apply base frequency as required
   if (enabled) {
     if (autoRate == AR_NONE) {
-      motor->setFrequencySteps((frequency + baseFreq)*settings.stepsPerMeasure);
+      motor->setFrequencySteps((frequency + baseFreq)*stepsPerMeasureValue);
     } else {
-      motor->setFrequencySteps(frequency*settings.stepsPerMeasure);
+      motor->setFrequencySteps(frequency*stepsPerMeasureValue);
     }
   } else {
     motor->setFrequencySteps(0.0F);
@@ -629,7 +732,7 @@ void Axis::setFrequency(float frequency) {
 }
 
 float Axis::getFrequency() {
-  return motor->getFrequencySteps()/settings.stepsPerMeasure;
+  return motor->getFrequencySteps()/stepsPerMeasureValue;
 }
 
 float Axis::getBacklashFrequency() {
@@ -647,16 +750,18 @@ void Axis::setMotionLimitsCheck(bool state) {
 bool Axis::motionError(Direction direction) {
   bool result = false;
 
+  if (motor->isStalled(getInstrumentCoordinate())) return true;
+
   if (direction == DIR_FORWARD || direction == DIR_BOTH) {
     result = getInstrumentCoordinateSteps() > lroundf(0.9F*INT32_MAX) ||
-             (limitsCheck && homingStage == HOME_NONE && getInstrumentCoordinate() > settings.limits.max + 1.0F/this->settings.stepsPerMeasure) ||
+             (limitsCheck && homingStage == HOME_NONE && getInstrumentCoordinate() > maxMeasure->value + 1.0F/stepsPerMeasureValue) ||
              (!commonMinMaxSense && errors.maxLimitSensed);
     if (result == true && result != lastErrorResult) { VF("MSG:"); V(axisPrefix); VLF("motion error forward limit"); }
-  } else
+  }
 
-  if (direction == DIR_REVERSE || direction == DIR_BOTH) {
+  if (!result && (direction == DIR_REVERSE || direction == DIR_BOTH)) {
     result = getInstrumentCoordinateSteps() < lroundf(0.9F*INT32_MIN) ||
-             (limitsCheck && homingStage == HOME_NONE && getInstrumentCoordinate() < settings.limits.min - 1.0F/this->settings.stepsPerMeasure) ||
+             (limitsCheck && homingStage == HOME_NONE && getInstrumentCoordinate() < minMeasure->value - 1.0F/stepsPerMeasureValue) ||
              (!commonMinMaxSense && errors.minLimitSensed);
     if (result == true && result != lastErrorResult) { VF("MSG:"); V(axisPrefix); VLF("motion error reverse limit"); }
   }
@@ -669,6 +774,23 @@ bool Axis::motionError(Direction direction) {
 bool Axis::motionErrorSensed(Direction direction) {
   if ((direction == DIR_REVERSE || direction == DIR_BOTH) && errors.minLimitSensed) return true; else
   if ((direction == DIR_FORWARD || direction == DIR_BOTH) && errors.maxLimitSensed) return true; else return false;
+}
+
+void Axis::setAxisRevert(bool state) {
+  switch (axisNumber) {
+    case 1: revert.axis1 = state; break; case 2: revert.axis2 = state; break; case 3: revert.axis3 = state; break;
+    case 4: revert.axis4 = state; break; case 5: revert.axis5 = state; break; case 6: revert.axis6 = state; break;
+    case 7: revert.axis7 = state; break; case 8: revert.axis8 = state; break; case 9: revert.axis9 = state; break;
+  }
+}
+
+bool Axis::getAxisRevert() {
+  switch (axisNumber) {
+    case 1: return revert.axis1; case 2: return revert.axis2; case 3: return revert.axis3;
+    case 4: return revert.axis4; case 5: return revert.axis5; case 6: return revert.axis6;
+    case 7: return revert.axis7; case 8: return revert.axis8; case 9: return revert.axis9;
+    default: return false;
+  }
 }
 
 #endif
