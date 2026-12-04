@@ -12,9 +12,9 @@
 
   const char htmlThermostatBegin[] PROGMEM =
   "<div class='obsControl'>"
-  "<b>" L_THERMOSTAT "</b><br />";
+  "<b>" L_THERMOSTAT "</b> (0 = OFF)<br />";
 
-  const char htmlThermostatEnd[] PROGMEM = "</form></div>\r\n";
+  const char htmlThermostatEnd[] PROGMEM = "</div>\r\n";
 
   const char htmlThermostatTemperatureBeg[] PROGMEM =
   "&nbsp;&nbsp;" L_TEMPERATURE_INSIDE "<div id='tstat_T' class='aStatus'>";
@@ -29,28 +29,28 @@
   #endif
 
   const char htmlThermostatHeatBeg[] PROGMEM =
-  "<form name='thermostat' >"
-  "<div>"
-  "&nbsp;&nbsp;&nbsp;" L_HEAT " <span id='HeatStatus'></span>"
-  "<select id='tstat_heat' autocomplete='off' style='float:right; margin-right:20px; border-radius:5px; background-color:" COLOR_CONTROL_SELECTED "' onchange='s(\"tstat_heat\",value)' >";
-
-  const char htmlThermostatHeatEnd[] PROGMEM = "</select></div><br />";
+  "<div><label for='tstat_heat'>&nbsp;&nbsp;&nbsp;" L_HEAT "</label>"
+  "<span style='float:right; margin-right:20px;'>";
 
   const char htmlThermostatCoolBeg[] PROGMEM =
-  "<div>"
-  "&nbsp;&nbsp;&nbsp;" L_COOL_VENT
-  "<select id='tstat_cool' autocomplete='off' style='float:right; margin-right:20px; border-radius:5px; background-color:" COLOR_CONTROL_SELECTED "' onchange='s(\"tstat_cool\",value)' >";
-
-  const char htmlThermostatCoolEnd[] PROGMEM = "</select>&nbsp;&nbsp;&nbsp;&nbsp;</div><br />";
+  "<div><label for='tstat_cool'>&nbsp;&nbsp;&nbsp;" L_COOL_VENT "</label>"
+  "<span style='float:right; margin-right:20px;'>";
 
   const char htmlThermostatHumidityControlBeg[] PROGMEM =
-  "<div>"
-  "&nbsp;&nbsp;&nbsp;" L_HUMIDITY_INSIDE
-  "<select id='tstat_humidity' autocomplete='off' style='float:right; margin-right:20px; border-radius:5px; background-color:" COLOR_CONTROL_SELECTED "' onchange='s(\"tstat_humidity\",value)' >";
+  "<div><label for='tstat_humidity'>&nbsp;&nbsp;&nbsp;" L_HUMIDITY_INSIDE "</label>"
+  "<span style='float:right; margin-right:20px;'>";
 
-  const char htmlThermostatHumidityControlEnd[] PROGMEM = "</select>&nbsp;&nbsp;&nbsp;&nbsp;</div>";
+  const char htmlThermostatInput[] PROGMEM =
+  "<input type='number' id='%s' min='0' max='%d' step='any' autocomplete='off' "
+  "style='width:60px; border-radius:5px; color-scheme:" COLOR_THEME "; color:" COLOR_THEMED_INPUT_TEXT "; background-color:" COLOR_CONTROL_SELECTED "' "
+  "onchange='s(this.id,value)' value='%d'>";
 
-  const char htmlThermostatOption[] PROGMEM = "<option value='%d' %s>%d&deg;%c</option>";
-  const char htmlThermostatOptionZero[] PROGMEM = "<option value='0' %s>OFF</option>";
-  const char htmlThermostatHumidityOption[] PROGMEM = "<option value='%d' %s>%d%c</option>";
+  const char htmlThermostatTempEnd[] PROGMEM =
+  #if DISPLAY_UNITS == IMPERIAL
+    " &deg;F</span></div><br />";
+  #else
+    " &deg;C</span></div><br />";
+  #endif
+
+  const char htmlThermostatHumidityControlEnd[] PROGMEM = " %</span></div><br />";
 #endif

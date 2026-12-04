@@ -5,8 +5,8 @@
 
 #ifdef THERMOSTAT_PRESENT
 
+#include "../../lib/convert/Convert.h"
 #include "../../libApp/thermostatSensor/ThermostatSensor.h"
-#include "../../libApp/relay/Relay.h"
 
 bool Thermostat::command(char reply[], char command[], char parameter[], bool *supressFrame, bool *numericReply, CommandError *commandError) {
   UNUSED(*commandError);
@@ -20,20 +20,20 @@ bool Thermostat::command(char reply[], char command[], char parameter[], bool *s
     #if HEAT_RELAY != OFF
       //  :GH#  Get Heat setpoint
       //         Example: :GH#
-      //         Returns: 0# or 21#, 0 or temperature in C
+      //         Returns: 0# or 21.5#, 0 or temperature in C
       if (command[1] == 'H' && parameter[0] == 0) {
-        int i = getHeatSetpoint();
-        sprintf(reply, "%d", i);
+        sprintF(reply, "%.6f", getHeatSetpoint());
+        convert.stripNumericStr(reply);
         *numericReply = false;
       } else
     #endif
     #if COOL_RELAY != OFF
       //  :GV#  Get Cool/Vent setpoint
-      //         Example: :GC#
-      //         Returns: 0# or 30#, 0 or temperature in C
+      //         Example: :GV#
+      //         Returns: 0# or 30.5#, 0 or temperature in C
       if (command[1] == 'V' && parameter[0] == 0) {
-        int i = getCoolSetpoint();
-        sprintf(reply, "%d", i);
+        sprintF(reply, "%.6f", getCoolSetpoint());
+        convert.stripNumericStr(reply);
         *numericReply = false;
       } else
     #endif
@@ -49,7 +49,7 @@ bool Thermostat::command(char reply[], char command[], char parameter[], bool *s
     #endif
     //  :GT#  Get Thermostat status
     //         Example: :GT#
-    //         Returns: 22.3,58.7, temperature in deg. C, humidity in %
+    //         Returns: 22.3,58.7#, temperature in deg. C, humidity in %
     if (command[1] == 'T' && parameter[0] == 0) {
       float t = getTemperature();
       float h = getHumidity();
@@ -64,36 +64,28 @@ bool Thermostat::command(char reply[], char command[], char parameter[], bool *s
 
   if (command[0] == 'S') {
     #if HEAT_RELAY != OFF
-      //  :SHnn#  Set heat nn = temperature in deg. C
+      //  :SHn#  Set heat n = decimal temperature in deg. C, 0-40
       //         Example: :SH0# turns heat off
-      //         Example: :SH21# heat setpoint 21 deg. C
+      //         Example: :SH21.5# heat setpoint 21.5 deg. C
       //         Returns: 1 on success
       if (command[1] == 'H') {
-        String ws = String(parameter);
-        int i = ws.toInt();
-        if (i == 0) {
-          setHeatSetpoint(0);
-          relay.off(HEAT_RELAY);
-        } else
-        if (i >= 1 && i <= 40) {
-          setHeatSetpoint(i);
+        double value;
+        if (!convert.atof2(parameter, &value, false)) *commandError = CE_PARAM_FORM; else
+        if (value >= 0.0 && value <= 40.0) {
+          setHeatSetpoint(value);
         } else *commandError = CE_PARAM_RANGE;
       } else
     #endif
     #if COOL_RELAY != OFF
-      //  :SCnnn#  Set cool nnn = temperature in deg. C
+      //  :SCn#  Set cool n = decimal temperature in deg. C, 0-40
       //         Example: :SC0# turns cooling off
-      //         Example: :SC30# cool setpoint 30 deg. C
+      //         Example: :SC30.5# cool setpoint 30.5 deg. C
       //         Returns: 1 on success
       if (command[1] == 'C') {
-        String ws = String(parameter);
-        int i = ws.toInt();
-        if (i == 0) {
-          setCoolSetpoint(0);
-          relay.off(COOL_RELAY);
-        } else
-        if (i >= 1 && i <= 40) {
-          setCoolSetpoint(i);
+        double value;
+        if (!convert.atof2(parameter, &value, false)) *commandError = CE_PARAM_FORM; else
+        if (value >= 0.0 && value <= 40.0) {
+          setCoolSetpoint(value);
         } else *commandError = CE_PARAM_RANGE;
       } else
     #endif
@@ -103,11 +95,10 @@ bool Thermostat::command(char reply[], char command[], char parameter[], bool *s
       //         Example: :SD55# dehumidifying setpoint 55%
       //         Returns: 1 on success
       if (command[1] == 'D') {
-        String ws = String(parameter);
-        int i = ws.toInt();
+        int16_t i;
+        if (!convert.atoi2(parameter, &i, false)) *commandError = CE_PARAM_FORM; else
         if (i == 0) {
           setHumiditySetpoint(0);
-          relay.off(HUMIDITY_RELAY);
         } else
         if (i >= 1 && i <= 80) {
           setHumiditySetpoint(i);

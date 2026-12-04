@@ -28,6 +28,9 @@ class Thermostat {
     float getHumiditySetpoint();
 
   private:
+    float heatSetpoint = 0.0F;
+    float coolSetpoint = 0.0F;
+    float humiditySetpoint = 0.0F;
     float averageTemperature = NAN;
     float t1 = NAN;
     float t2 = NAN;
