@@ -27,10 +27,10 @@
   "&nbsp;&nbsp;" L_STATUS "<div id='dome_sta' class='aStatus'>%s</div><br/>";
 
   const char htmlDomeAltitudeStatus[] PROGMEM =
-  "&nbsp;&nbsp;" L_ALTITUDE "<div id='dome_alt' class='aStatus'>%1.1f&nbsp;&deg;</div><br/>";
+  "&nbsp;&nbsp;" L_ALTITUDE "<div id='dome_alt' class='aStatus'>%s&nbsp;&deg;</div><br/>";
 
   const char htmlDomeAzimuthStatus[] PROGMEM =
-  "&nbsp;&nbsp;" L_AZIMUTH "<div id='dome_azm' class='aStatus'>%1.1f&nbsp;&deg;</div><br/>";
+  "&nbsp;&nbsp;" L_AZIMUTH "<div id='dome_azm' class='aStatus'>%s&nbsp;&deg;</div><br/>";
 
   const char htmlDomeAltitude[] PROGMEM =
   "<label for='altitude'>" L_ALT " </label>"

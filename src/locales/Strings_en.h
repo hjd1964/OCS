@@ -119,6 +119,9 @@
 #define L_UNKNOWN "Unknown"
 #define L_PARKED "Parked"
 #define L_PARKING "Parking"
+#define L_PARK_FAILED "Park failed"
+#define L_HOME_FAILED "Home failed"
+#define L_INIT_FAILED "Failed initialization!"
 #define L_SLEWING "Slewing"
 // --------------------------------------------------
 

@@ -13,31 +13,28 @@ void domeWrapper() { dome.monitor(); }
 
 // initialize dome
 void Dome::init() {
+  ready = false;
+  home.init();
+  goTo.init();
   // wait a moment for any background processing that may be needed
   delay(1000);
 
-  // confirm the data structure size
-  if (DomeSettingsSize < sizeof(DomeSettings)) { nv.initError = true; DL("ERR: Dome::init(); DomeSettingsSize error"); }
+  // Load saved settings, or persist the member's defaults on a new volume.
+  if (!nv().kv().getOrInit("DOME_SETTINGS", settings)) { initError.nv = true; DLF("WRN: Nv, init failed for DOME_SETTINGS"); }
 
-  // get settings stored in NV ready
-  if (!nv.hasValidKey()) {
-    VLF("MSG: Dome, writing defaults to NV");
+  if (!isfinite(settings.backlash.azimuth) || settings.backlash.azimuth < 0.0F || settings.backlash.azimuth > 10.0F) {
+    settings.backlash.azimuth = 0.0F;
+    initError.value = true;
+    DLF("ERR, Dome.init(): invalid saved azimuth backlash (set to 0 deg)");
   }
-
-  nv.readBytes(NV_DOME_SETTINGS_BASE, &settings, sizeof(DomeSettings));
-
-  if (settings.backlash.azimuth  < 0.0F)  { settings.backlash.azimuth = 0.0F; initError.value = true; DLF("ERR, Dome.init(): bad NV backlash.azimuth < 0 deg (set to 0)"); }
-  if (settings.backlash.azimuth  > 10.0F) { settings.backlash.azimuth = 0.0F; initError.value = true; DLF("ERR, Dome.init(): bad NV backlash.azimuth > 10 deg (set to 0)"); }
-  if (settings.backlash.altitude < 0.0F)  { settings.backlash.altitude = 0.0F; initError.value = true; DLF("ERR, Dome.init(): bad NV backlash.altitude < 0 deg (set to 0)"); }
-  if (settings.backlash.altitude > 10.0F) { settings.backlash.altitude = 0.0F; initError.value = true; DLF("ERR, Dome.init(): bad NV backlash.altitude > 10 deg steps (set to 0)"); }
-  if (settings.park.azimuth  < AXIS1_LIMIT_MIN) { settings.park.azimuth = 0.0F; initError.value = true; DLF("ERR, Dome.init(): bad NV park pos < AXIS1_LIMIT_MIN (set to 0.0)"); }
-  if (settings.park.azimuth  > AXIS1_LIMIT_MAX) { settings.park.azimuth = 0.0F; initError.value = true; DLF("ERR, Dome.init(): bad NV park pos > AXIS1_LIMIT_MAX (set to 0.0)"); }
-  if (settings.park.altitude < AXIS2_LIMIT_MIN) { settings.park.altitude = 0.0F; initError.value = true; DLF("ERR, Dome.init(): bad NV park pos < AXIS2_LIMIT_MIN (set to 0.0)"); }
-  if (settings.park.altitude > AXIS2_LIMIT_MAX) { settings.park.altitude = 0.0F; initError.value = true; DLF("ERR, Dome.init(): bad NV park pos > AXIS2_LIMIT_MAX (set to 0.0)"); }
-
+  if (!isfinite(settings.backlash.altitude) || settings.backlash.altitude < 0.0F || settings.backlash.altitude > 10.0F) {
+    settings.backlash.altitude = 0.0F;
+    initError.value = true;
+    DLF("ERR, Dome.init(): invalid saved altitude backlash (set to 0 deg)");
+  }
   VLF("MSG: Dome, init (Axis1)");
   if (!axis1.init(&motor1)) { DLF("ERR: Axis1, no motion controller exiting!"); return; }
-  axis1.resetPositionSteps(round(AXIS1_HOME_DEFAULT*AXIS1_STEPS_PER_DEGREE));
+  axis1.resetPosition(AXIS1_HOME_DEFAULT);
   axis1.setBacklash(settings.backlash.azimuth);
   axis1.setFrequencyMax(AXIS1_SLEW_RATE_DESIRED);
   axis1.setFrequencyMin(0.01F);
@@ -48,14 +45,14 @@ void Dome::init() {
 
   if (AXIS1_WRAP == ON) {
     axis1.coordinateWrap(360.0);
-    axis1.settings.limits.min = -360.0;
-    axis1.settings.limits.max = 360.0;
+    axis1.setLimitMin(-360.0F);
+    axis1.setLimitMax(360.0F);
   }
 
   #if AXIS2_DRIVER_MODEL != OFF
     VLF("MSG: Dome, init (Axis2)");
     if (!axis2.init(&motor2)) { DLF("ERR: Axis2, no motion controller exiting!"); return; }
-    axis2.resetPositionSteps(round(AXIS2_HOME_DEFAULT*AXIS2_STEPS_PER_DEGREE));
+    axis2.resetPosition(AXIS2_HOME_DEFAULT);
     axis2.setBacklash(settings.backlash.altitude);
     axis2.setFrequencyMax(AXIS2_SLEW_RATE_DESIRED);
     axis2.setFrequencyMin(0.01F);
@@ -65,246 +62,78 @@ void Dome::init() {
     if (AXIS2_POWER_DOWN == ON) axis2.setPowerDownTime(DEFAULT_POWER_DOWN_TIME);
   #endif
 
-  // handle parked state
-  if (settings.park.state == PS_PARKED) {
-    axis1.setInstrumentCoordinate(settings.park.azimuth);
-    #if AXIS2_DRIVER_MODEL != OFF
-      axis2.setInstrumentCoordinate(settings.park.altitude);
-    #endif
-  }
+  ::park.init();
 
   // start monitor task
-  VF("MSG: Dome, start monitor task (rate 1s priority 6)... ");
-  if (tasks.add(1000, 0, true, 6, domeWrapper, "DomeMon")) {
+  VF("MSG: Dome, start monitor task (rate 100ms priority 6)... ");
+  if (tasks.add(100, 0, true, 6, domeWrapper, "DomeMon")) {
     VLF("success");
     ready = true;
   } else { VLF("FAILED!"); }
 }
 
 // reset dome at the home position
-void Dome::reset() {
-  VLF("MSG: Dome, reset at home");
-  axis1.resetPositionSteps(round(AXIS1_HOME_DEFAULT*AXIS1_STEPS_PER_DEGREE));
-  axis1.enable(false);
-  #if AXIS2_DRIVER_MODEL != OFF
-    axis2.resetPositionSteps(round(AXIS2_HOME_DEFAULT*AXIS2_STEPS_PER_DEGREE));
-    axis2.enable(false);
-  #endif
-  settings.park.state = PS_UNPARKED;
-  nv.updateBytes(NV_DOME_SETTINGS_BASE, &settings, sizeof(DomeSettings));
+CommandError Dome::reset() {
+  return home.reset();
 }
 
-// with DOME_SHUTTER_LOCK ON, dome motion is only allowed while the roof/shutter is fully open
-// (this only checks the shutter, it never moves it)
-bool Dome::shutterLocked() {
-  #if defined(ROOF_PRESENT) && DOME_SHUTTER_LOCK == ON
-    return !roof.isOpen();
-  #else
-    return false;
-  #endif
+// dome goto targets on all enabled axes
+CommandError Dome::gotoTarget() {
+  return goTo.request();
 }
 
 // dome goto azimuth
 CommandError Dome::gotoAzimuthTarget() {
-  if (shutterLocked()) return CE_SLEW_ERR_IN_STANDBY;
-  if (settings.park.state >= PS_PARKED) return CE_SLEW_ERR_IN_PARK;
-
-  VF("MSG: Dome, goto azimuth target coordinate set ("); V(targetAzm); VL("°)");
-  VLF("MSG: Dome, starting azimuth goto");
-
-  if (!axis1.isEnabled()) axis1.enable(true);
-  axis1.setTargetCoordinate(targetAzm);
-
-  if (axis1.isSlewing()) return CE_NONE;
-
-  CommandError e = axis1.autoGoto(AXIS1_SLEW_RATE_DESIRED);
-  return e;
+  return goTo.requestAzimuth();
 }
 
 // dome sync azimuth
 CommandError Dome::syncAzimuthTarget() {
-  if (shutterLocked()) return CE_SLEW_ERR_IN_STANDBY;
-  if (settings.park.state >= PS_PARKED) return CE_SLEW_ERR_IN_PARK;
-
-  VF("MSG: Dome, sync azimuth target coordinate set ("); V(targetAzm); VL("°)");
-  reset();
-  if (!axis1.isEnabled()) axis1.enable(true);
-  axis1.setInstrumentCoordinate(targetAzm);
-
-  return CE_NONE;
+  return goTo.requestSync();
 }
 
 // dome goto altitude
 CommandError Dome::gotoAltitudeTarget() {
-  #if AXIS2_DRIVER_MODEL != OFF
-    if (shutterLocked()) return CE_SLEW_ERR_IN_STANDBY;
-    if (settings.park.state >= PS_PARKED) return CE_SLEW_ERR_IN_PARK;
-
-    VF("MSG: Dome, goto altitude target coordinate set ("); V(targetAlt); VL("°)");
-    VLF("MSG: Dome, starting altitude goto");
-
-    if (!axis2.isEnabled()) axis2.enable(true);
-    axis2.setTargetCoordinate(targetAlt);
-
-    if (axis2.isSlewing()) return CE_NONE;
-
-    CommandError e = axis2.autoGoto(AXIS2_SLEW_RATE_DESIRED);
-    return e;
-  #else
-    return CE_GOTO_FAIL;
-  #endif
+  return goTo.requestAltitude();
 }
 
 // move to the home position
 CommandError Dome::findHome() {
-  if (shutterLocked()) return CE_SLEW_ERR_IN_STANDBY;
-  if (settings.park.state >= PS_PARKED) return CE_PARKED;
-
-  targetAzm = AXIS1_HOME_DEFAULT;
-  targetAlt = AXIS2_HOME_DEFAULT;
-
-  CommandError e = CE_NONE;
-
-  #if AXIS1_SENSE_HOME != OFF
-    axis1.setFrequencySlew(AXIS1_SLEW_RATE_DESIRED);
-    e = axis1.autoSlewHome();
-    if (e == CE_NONE) homing = true;
-  #else
-    e = gotoAzimuthTarget();
-  #endif
-
-  #if AXIS2_DRIVER_MODEL != OFF
-    if (e == CE_NONE) {
-      #if AXIS2_SENSE_HOME != OFF
-        axis2.setFrequencySlew(AXIS2_SLEW_RATE_DESIRED);
-        e = axis2.autoSlewHome();
-        if (e == CE_NONE) {
-          homing = true;
-        } else {
-          axis1.autoSlewAbort();
-          homing = false;
-        }
-      #else
-        e = gotoAltitudeTarget();
-      #endif
-    }
-  #endif
-
-
-  return e;
+  return home.request();
 }
 
 // stop slew
 void Dome::stop() {
-  if (isSlewing()) {
-    if (settings.park.state == PS_PARKING) {
-      settings.park.state = PS_UNPARKED;
-      nv.updateBytes(NV_DOME_SETTINGS_BASE, &settings, sizeof(DomeSettings));
-    }
+  if (!ready) return;
+  if (isSlewing() || home.state == HS_HOMING) {
+    ::park.requestAborted();
     axis1.autoSlewAbort();
     #if AXIS2_DRIVER_MODEL != OFF
       axis2.autoSlewAbort();
     #endif
-    homing = false;
+    home.requestAborted();
+    ::park.restoreBacklash();
   }
 }
 
 // dome park
 CommandError Dome::park() {
-  if (shutterLocked()) return CE_SLEW_ERR_IN_STANDBY;
-  if (settings.park.state == PS_PARKED)      return CE_NONE;
-  if (settings.park.state == PS_PARKING)     return CE_PARK_FAILED;
-  if (settings.park.state == PS_UNPARKING)   return CE_PARK_FAILED;
-  if (settings.park.state == PS_PARK_FAILED) return CE_PARK_FAILED;
-
-  VLF("MSG: Dome, parking");
-  axis1.setBacklash(0.0F);
-  axis1.setTargetCoordinatePark(settings.park.azimuth);
-  CommandError e = axis1.autoGoto(AXIS1_SLEW_RATE_DESIRED);
-
-  #if AXIS2_DRIVER_MODEL != OFF
-    if (e == CE_NONE) {
-      axis2.setBacklash(0.0F);
-      axis2.setTargetCoordinatePark(settings.park.altitude);
-      e = axis2.autoGoto(AXIS2_SLEW_RATE_DESIRED);
-    }
-  #endif
-
-  if (e == CE_NONE) {
-    settings.park.state = PS_PARKING;
-    nv.updateBytes(NV_DOME_SETTINGS_BASE, &settings, sizeof(DomeSettings));
-  }
-
-  return e;
+  return ::park.request();
 }
 
 // dome unpark
 CommandError Dome::unpark() {
-  if (shutterLocked()) return CE_SLEW_ERR_IN_STANDBY;
-  if (settings.park.state == PS_PARKING)     return CE_PARK_FAILED;
-  if (settings.park.state == PS_UNPARKING)   return CE_PARK_FAILED;
-  if (settings.park.state == PS_PARK_FAILED) return CE_PARK_FAILED;
-
-  VF("MSG: Dome, unpark position (Azm="); V(settings.park.azimuth); V("°, Alt="); V(settings.park.altitude); VL(")");
-
-  axis1.enable(true);
-  axis1.setBacklash(0.0F);
-  axis1.setInstrumentCoordinatePark(settings.park.azimuth);
-  axis1.setBacklash(settings.backlash.azimuth);
-  axis1.setTargetCoordinate(settings.park.azimuth);
-  CommandError e = axis1.autoGoto(AXIS1_SLEW_RATE_DESIRED);
-
-  #if AXIS2_DRIVER_MODEL != OFF
-    if (e == CE_NONE) {
-      axis2.enable(true);
-      axis2.setBacklash(0.0F);
-      axis2.setInstrumentCoordinatePark(settings.park.altitude);
-      axis2.setBacklash(settings.backlash.altitude);
-      axis2.setTargetCoordinate(settings.park.altitude);
-      e = axis2.autoGoto(AXIS2_SLEW_RATE_DESIRED);
-    }
-  #endif
-
-  // wait for unpark to finish
-  unsigned long timeout = millis() + 500;
-  while (
-    (axis1.isSlewing()
-    #if AXIS2_DRIVER_MODEL != OFF
-      || axis2.isSlewing()
-    #endif
-    ) && (long)(millis() - timeout) < 0
-  ) { };
-
-  if (e == CE_NONE) {
-    settings.park.state = PS_UNPARKED;
-    nv.updateBytes(NV_DOME_SETTINGS_BASE, &settings, sizeof(DomeSettings));
-  }
-
-  return e;
+  return ::park.restore();
 }
 
 // dome set park
 CommandError Dome::setpark() {
-  if (shutterLocked()) return CE_SLEW_ERR_IN_STANDBY;
-  if (settings.park.state == PS_PARKED)      return CE_NONE;
-  if (settings.park.state == PS_PARKING)     return CE_PARK_FAILED;
-  if (settings.park.state == PS_UNPARKING)   return CE_PARK_FAILED;
-  if (settings.park.state == PS_PARK_FAILED) return CE_PARK_FAILED;
-
-  VLF("MSG: Dome, setting park position");
-  settings.park.azimuth = axis1.getInstrumentCoordinate();
-  #if AXIS2_DRIVER_MODEL != OFF
-    settings.park.altitude = axis2.getInstrumentCoordinate();
-  #else
-    settings.park.altitude = NAN;
-  #endif
-
-  nv.updateBytes(NV_DOME_SETTINGS_BASE, &settings, sizeof(DomeSettings));
-  return CE_NONE;
+  return ::park.set();
 }
 
 // check if dome is slewing
 bool Dome::isSlewing() {
+  if (!ready) return false;
   return
     (axis1.isSlewing()
     #if AXIS2_DRIVER_MODEL != OFF
@@ -315,40 +144,54 @@ bool Dome::isSlewing() {
 
 // check if dome is parked
 bool Dome::isParked() {
-  return settings.park.state == PS_PARKED;
+  return ready && ::park.state == PS_PARKED;
+}
+
+// check the configured home position within half a step on each enabled axis
+bool Dome::isHome() {
+  return home.isHome();
 }
 
 // return dome status message
 const char* Dome::statusMessage() {
-  if (settings.park.state == PS_PARKED) strcpy(statusMsg, L_PARKED); else
-  if (settings.park.state == PS_PARKING) strcpy(statusMsg, L_PARKING); else
-  if (isSlewing()) strcpy(statusMsg, L_SLEWING); else strcpy(statusMsg, L_STOPPED);
+  if (!ready) return L_INIT_FAILED;
+  if (::park.state == PS_PARKED) sstrcpy(statusMsg, L_PARKED); else
+  if (::park.state == PS_PARKING) sstrcpy(statusMsg, L_PARKING); else
+  if (::park.state == PS_PARK_FAILED) sstrcpy(statusMsg, L_PARK_FAILED); else
+  if (isSlewing()) sstrcpy(statusMsg, L_SLEWING); else
+  if (home.failed) sstrcpy(statusMsg, L_HOME_FAILED); else sstrcpy(statusMsg, L_STOPPED);
   return statusMsg;
 }
 
 // poll dome to monitor motion
 void Dome::monitor() {
-  if (!axis1.isSlewing()) {
-  #if AXIS2_DRIVER_MODEL != OFF
-    if (!axis2.isSlewing())
-  #endif
-    {
-      if (settings.park.state == PS_PARKING) {
-        settings.park.state = PS_PARKED;
-        nv.updateBytes(NV_DOME_SETTINGS_BASE, &settings, sizeof(DomeSettings));
-        axis1.enable(false);
+  if (!ready) return;
+  if (isSlewing()) {
+    if (axis1.motorFault()
         #if AXIS2_DRIVER_MODEL != OFF
-          axis2.enable(false);
+          || axis2.motorFault()
         #endif
-      } else
-
-      if (settings.park.state == PS_UNPARKED) {
-        if (homing) {
-          reset();
-          homing = false;
-        }
-      }
+        ) {
+      axis1.autoSlewAbort();
+      #if AXIS2_DRIVER_MODEL != OFF
+        axis2.autoSlewAbort();
+      #endif
     }
+    if (isSlewing()) return;
+  }
+  ::park.restoreBacklash();
+  if (::park.state != PS_PARKING && home.state != HS_HOMING) return;
+
+  bool complete = axis1.motionCompleted() && !axis1.motorFault();
+  #if AXIS2_DRIVER_MODEL != OFF
+    complete = complete && axis2.motionCompleted() && !axis2.motorFault();
+  #endif
+
+  if (::park.state == PS_PARKING) {
+    ::park.requestDone(complete);
+  } else
+  if ((::park.state == PS_UNPARKED || ::park.state == PS_PARK_FAILED) && home.state == HS_HOMING) {
+    home.requestDone(complete);
   }
 }
 
