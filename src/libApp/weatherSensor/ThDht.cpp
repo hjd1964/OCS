@@ -1,6 +1,7 @@
 // -----------------------------------------------------------------------------------------------------------------
 // DHT11, 22, etc. for Temperature and Relative Humidity
 #include "ThDht.h"
+#include "WeatherSensor.h"
 
 #if defined(WEATHER_SENSOR_TH_DHT) && WEATHER_SENSOR_TH_DHT != OFF
 
@@ -16,7 +17,7 @@ extern char _humidityName[40];
 
 void dhtWrapper() { dhtw.poll(); }
 
-// setup anemometer
+// setup outdoor temperature and humidity sensor
 bool Dhtw::init() {
   if (active) return true;
 
@@ -26,7 +27,7 @@ bool Dhtw::init() {
   if (!_humidityAssigned) getH = true;
 
   int index = WEATHER_SENSOR_TH_DHT - 1;
-  if (index < 0 || index > 7) return false;
+  if (index < 0 || index > 7 || sensePin[index] < 0) return false;
 
   dhtSensor = new DHT(sensePin[index], WEATHER_SENSOR_TH_DHT_TYPE);
   dhtSensor->begin();
@@ -52,9 +53,15 @@ bool Dhtw::init() {
 void Dhtw::poll() {
   if (!active) return;
 
-  if (getT) _temperature = dhtSensor->readTemperature();
+  if (getT) {
+    _temperature = dhtSensor->readTemperature();
+    weatherSensor.updated(WM_TEMPERATURE);
+  }
   tasks.yield(500);
-  if (getH) _humidity = dhtSensor->readHumidity();
+  if (getH) {
+    _humidity = dhtSensor->readHumidity();
+    weatherSensor.updated(WM_HUMIDITY);
+  }
 }
 
 Dhtw dhtw;

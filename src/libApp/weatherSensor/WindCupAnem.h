@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------------------------------------------------
 // gets windspeed in kph
 // this is for a cup anemometer where each rotation causes switch (or hall effect) open/close event(s)
-// the pin below counts the number of logic LOW to HIGH events in a given amount of time to calculate the RPM etc.
+// counts the configured rising or falling edges to calculate wind speed
 #pragma once
 
 #include "../../Common.h"

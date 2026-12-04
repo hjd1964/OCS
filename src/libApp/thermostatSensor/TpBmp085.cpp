@@ -1,6 +1,7 @@
 // -----------------------------------------------------------------------------------------------------------------------------
 // BMP085 (I2C) for inside Temperature and Pressure
 #include "TpBmp085.h"
+#include "ThermostatSensor.h"
 
 #if defined(THERMOSTAT_SENSOR_TP_BMP085) && THERMOSTAT_SENSOR_TP_BMP085 != OFF
 
@@ -23,7 +24,7 @@ bool Bmp085t::init() {
 
   if (_inside_temperatureAssigned || _inside_pressureAssigned) return false;
 
-  if (bmp085SensorT.begin()) {
+  if (bmp085SensorT.begin(BMP085_ULTRAHIGHRES, &HAL_WIRE)) {
     // follow any I2C device in-library init with a reset of the I2C bus speed
     #ifdef HAL_WIRE_RESET_AFTER_CONNECT
       HAL_WIRE.end();
@@ -48,8 +49,10 @@ void Bmp085t::poll() {
   if (!active) return;
 
   _inside_temperature = bmp085SensorT.readTemperature();
+  thermostatSensor.updated(TM_TEMPERATURE);
   tasks.yield(1000);
   _inside_pressure = bmp085SensorT.readPressure()/100.0;
+  thermostatSensor.updated(TM_PRESSURE);
 }
 
 Bmp085t bmp085t;

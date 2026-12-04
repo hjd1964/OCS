@@ -1,6 +1,7 @@
 // -----------------------------------------------------------------------------------------------------------------------------
 // BMP085 (I2C) for Temperature and Pressure
 #include "TpBmp085.h"
+#include "WeatherSensor.h"
 
 #if defined(WEATHER_SENSOR_TP_BMP085) && WEATHER_SENSOR_TP_BMP085 != OFF
 
@@ -25,7 +26,7 @@ bool Bmp085w::init() {
 
   if (_temperatureAssigned || _pressureAssigned) return false;
 
-  if (bmp085SensorW.begin()) {
+  if (bmp085SensorW.begin(BMP085_ULTRAHIGHRES, &HAL_WIRE)) {
     // follow any I2C device in-library init with a reset of the I2C bus speed
     #ifdef HAL_WIRE_RESET_AFTER_CONNECT
       HAL_WIRE.end();
@@ -38,11 +39,11 @@ bool Bmp085w::init() {
       VLF("success");
       if (!_temperatureAssigned) {
         _temperatureAssigned = true;
-        strcpy(_temperatureName, "Bosch BMP085/BMP180 Temperature Sensor on I2C");
+        sstrcpy(_temperatureName, "Bosch BMP085/BMP180 Temperature");
       }
       if (!_pressureAssigned) {
         _pressureAssigned = true;
-        strcpy(_pressureName, "Bosch BMP085/BMP180 Pressure Sensor on I2C");
+        sstrcpy(_pressureName, "Bosch BMP085/BMP180 Pressure");
       }
       active = true;
     } else { VLF("FAILED!"); }
@@ -56,8 +57,10 @@ void Bmp085w::poll() {
   if (!active) return;
 
   _temperature = bmp085SensorW.readTemperature();
+  weatherSensor.updated(WM_TEMPERATURE);
   tasks.yield(1000);
   _pressure = bmp085SensorW.readPressure()/100.0;
+  weatherSensor.updated(WM_PRESSURE);
 }
 
 Bmp085w bmp085w;

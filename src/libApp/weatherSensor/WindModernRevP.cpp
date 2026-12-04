@@ -4,6 +4,7 @@
 // see https://moderndevice.com/product/wind-sensor-rev-p/
 
 #include "WindModernRevP.h"
+#include "WeatherSensor.h"
 
 #if defined(WEATHER_SENSOR_WIND_REV_P) && WEATHER_SENSOR_WIND_REV_P != OFF
 
@@ -26,7 +27,7 @@ bool WindRevP::init() {
   if (tasks.add(WEATHER_SENSOR_SAMPLE_PERIOD, 0, true, 7, windRevPWrapper, "weaRevP")) {
     VLF("success");
     _windSpeedAssigned = true;
-    strcpy(_windSpeedName, "Modern Devices Rev.P Anemometer on AIN");
+    sstrcpy(_windSpeedName, "Modern Devices Rev.P Anemometer on AIN");
     active = true;
   } else { VLF("FAILED!"); }
 
@@ -37,8 +38,9 @@ bool WindRevP::init() {
 void WindRevP::poll() {
   if (!active) return;
 
-  int adu = round(analog.read(WEATHER_SENSOR_WIND_REV_P)*1023.0F*(HAL_VCC/5.0F));
-  _windspeed = powf((((float)adu - 264.0F) / 85.6814F), 3.36814F)*1.60934F;
+  float adu = round(analogInputs.read(WEATHER_SENSOR_WIND_REV_P)*1023.0F*(HAL_VCC/5.0F));
+  _windspeed = powf(((adu - 264.0F) / 85.6814F), 3.36814F)*1.60934F;
+  weatherSensor.updated(WM_WIND_SPEED);
 
   // Temperature compensation isn't implemented
   // const int TempPin = A7;   // temp sensor analog pin hooked up to Wind P sensor "TMP" pin

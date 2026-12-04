@@ -4,6 +4,7 @@
 // http://www.ebay.com/itm/Raindrops-Detection-sensor-modue-rain-module-weather-module-Humidity-For-Arduino-/400439668701
 
 #include "RainGeneric.h"
+#include "WeatherSensor.h"
 
 #if defined(WEATHER_SENSOR_RAIN_GENERIC) && WEATHER_SENSOR_RAIN_GENERIC != OFF
 
@@ -16,7 +17,7 @@ extern char _rainSenseName[40];
 
 void rainGenericWrapper() { rainGeneric.poll(); }
 
-// setup anemometer
+// setup analog rain sensor
 bool RainGeneric::init() {
   if (active) return true;
 
@@ -26,7 +27,7 @@ bool RainGeneric::init() {
   if (tasks.add(WEATHER_SENSOR_SAMPLE_PERIOD, 0, true, 7, rainGenericWrapper,"weaRain")) {
     VLF("success");
     _rainSenseAssigned = true;
-    strcpy(_rainSenseName, "Generic Rain Sensor on Analog Input");
+    sstrcpy(_rainSenseName, "Generic Rain Sensor on Analog Input");
     active = true;
   } else { VLF("FAILED!"); }
 
@@ -37,10 +38,12 @@ bool RainGeneric::init() {
 void RainGeneric::poll() {
   if (!active) return;
 
-  float rain = analog.read(WEATHER_SENSOR_RAIN_GENERIC);
+  float rain = analogInputs.read(WEATHER_SENSOR_RAIN_GENERIC);
 
+  if (!isfinite(rain)) _rainSense = NAN; else
   if (rain <= WEATHER_SENSOR_RAIN_LOW) _rainSense = 1.0F; else
   if (rain > WEATHER_SENSOR_RAIN_HIGH) _rainSense = 3.0F; else _rainSense = 2.0F;
+  weatherSensor.updated(WM_RAIN);
 }
 
 RainGeneric rainGeneric;

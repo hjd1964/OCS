@@ -7,7 +7,6 @@
 #include "TpBmp085.h"
 #include "ThDht.h"
 #include "ThSi7021.h"
-#include "TpBmp280.h"
 #include "TAnalog.h"
 
 float _inside_temperature = NAN;
@@ -48,16 +47,47 @@ void ThermostatSensor::init(){
   #endif
 }
 
-// gets inside temperature in deg. C
-float ThermostatSensor::temperature() {
-  if (!isnan(_inside_temperature) && (_inside_temperature < -60.0F || _inside_temperature > 60.0F)) _inside_temperature = NAN;
-  return _inside_temperature;
+void ThermostatSensor::updated(ThermostatMeasure measure) {
+  if (isfinite(value(measure, false))) {
+    updateTime[measure] = millis();
+    updateMask |= 1U << measure;
+  }
 }
 
-// gets inside barometric pressure in mb (absolute)
+float ThermostatSensor::age(ThermostatMeasure measure) {
+  if (measure < 0 || measure >= TM_COUNT || !(updateMask & (1U << measure))) return -1.0F;
+  return (uint32_t)(millis() - updateTime[measure])/1000.0F;
+}
+
+// Validate raw samples separately from their age so a new sample can recover
+// an expired reading. Expiry also clears the cached value until the next read.
+float ThermostatSensor::value(ThermostatMeasure measure, bool timed) {
+  if (measure < 0 || measure >= TM_COUNT) return NAN;
+  bool stale = timed && (!(updateMask & (1U << measure)) ||
+                        (uint32_t)(millis() - updateTime[measure]) >= THERMOSTAT_SENSOR_TIMEOUT*1000UL);
+  switch (measure) {
+    case TM_TEMPERATURE:
+      if (stale || _inside_temperature < -60.0F || _inside_temperature > 60.0F) _inside_temperature = NAN;
+      return _inside_temperature;
+    case TM_PRESSURE:
+      if (stale || _inside_pressure < 100.0F || _inside_pressure > 1100.0F) _inside_pressure = NAN;
+      return _inside_pressure;
+    case TM_HUMIDITY:
+      if (_inside_humidity > 100.0F) _inside_humidity = 100.0F;
+      if (stale || _inside_humidity < 0.0F) _inside_humidity = NAN;
+      return _inside_humidity;
+    default: return NAN;
+  }
+}
+
+// gets inside temperature in deg. C; NAN if unavailable, expired, or invalid
+float ThermostatSensor::temperature() {
+  return value(TM_TEMPERATURE);
+}
+
+// gets inside barometric pressure in mb (absolute); NAN if unavailable, expired, or invalid
 float ThermostatSensor::pressure() {
-  if (!isnan(_inside_pressure) && (_inside_pressure < 100.0F || _inside_pressure > 1100.0F)) _inside_pressure = NAN;
-  return _inside_pressure;
+  return value(TM_PRESSURE);
 }
 
 // gets inside barometric pressure in mb (sea level relative)
@@ -65,11 +95,9 @@ float ThermostatSensor::pressureSeaLevel() {
   return (pressure()/powf(1.0-((float)(WEATHER_ALTITUDE))/44330.0F, 5.255F));
 }
 
-// gets inside relative humidity in %
+// gets inside relative humidity in %; NAN if unavailable, expired, or invalid
 float ThermostatSensor::humidity() {
-  if (_inside_humidity > 100.0) _inside_humidity = 100.0;
-  if (_inside_humidity < 0.0) _inside_humidity = NAN;
-  return _inside_humidity;
+  return value(TM_HUMIDITY);
 }
 
 ThermostatSensor thermostatSensor;

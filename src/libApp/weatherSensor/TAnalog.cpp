@@ -1,6 +1,7 @@
 // -----------------------------------------------------------------------------------------------------------------------------
 // Analog for Temperature (TMP36, LM35, etc.)
 #include "TAnalog.h"
+#include "WeatherSensor.h"
 
 #if defined(WEATHER_SENSOR_T_ANALOG) && WEATHER_SENSOR_T_ANALOG != OFF
 
@@ -21,7 +22,7 @@ bool AnalogTemperaturew::init() {
   if (tasks.add(WEATHER_SENSOR_SAMPLE_PERIOD, 0, true, 7, AnalogwWrapper, "weaDht")) {
     VLF("success");
     _temperatureAssigned = true;
-    strcpy(_temperatureName, "Generic Temperature Sensor on Analog Input");
+    sstrcpy(_temperatureName, "Analog Temperature Sensor");
     active = true;
   } else { VLF("FAILED!"); }
 
@@ -32,7 +33,8 @@ bool AnalogTemperaturew::init() {
 void AnalogTemperaturew::poll() {
   if (!active) return;
 
-  _temperature = WEATHER_SENSOR_T_ANALOG2DEGC(analog.read(WEATHER_SENSOR_T_ANALOG));
+  _temperature = WEATHER_SENSOR_T_ANALOG2DEGC(analogInputs.read(WEATHER_SENSOR_T_ANALOG));
+  weatherSensor.updated(WM_TEMPERATURE);
 }
 
 AnalogTemperaturew analogTemperaturew;

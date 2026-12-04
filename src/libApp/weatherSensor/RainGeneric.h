@@ -16,7 +16,7 @@
   #define WEATHER_SENSOR_RAIN_HIGH 0.75
 #endif
 
-// setup anemometer
+// analog rain sensor
 class RainGeneric {
   public:
     bool init();

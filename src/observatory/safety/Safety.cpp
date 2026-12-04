@@ -14,8 +14,7 @@
 
 void safetyWrapper() { safety.poll(); }
 
-// true once the clock has been set (TimeLib counts seconds since 1970, from 0 at power up if never set)
-bool validTime() { return (now() >= 315360000UL); } // after 1979
+bool validTime() { return timeStatus() != timeNotSet; }
 
 void Safety::init() {
   // start polling task
@@ -23,12 +22,20 @@ void Safety::init() {
   if (tasks.add(1000, 0, true, 3, safetyWrapper, "Safety")) { VLF("success"); } else { VLF("FAILED!"); }
 }
 
-bool Safety::isSafe() {
+bool Safety::isSafe() const {
+  return safe;
+}
+
+void Safety::update() {
   bool safe = true;
 
   #if STAT_MAINS_SENSE != OFF
-    // check for mains power out for longer than the delay (timed in poll)
-    if (!sense.isOn(STAT_MAINS_SENSE) && delayForMains > STAT_MAINS_SAFETY_DELAY) safe = false;
+    // check for mains power out
+    if (sense.isOn(STAT_MAINS_SENSE)) {
+      delayForMains = 0;
+    } else {
+      if (delayForMains < STAT_MAINS_SAFETY_DELAY) delayForMains++; else safe = false;
+    }
   #endif
 
   #ifdef WEATHER_PRESENT
@@ -54,7 +61,7 @@ bool Safety::isSafe() {
 
       #if WEATHER_WIND_ACCUMULATE > 0
         if (!isnan(f) && f > WEATHER_WIND_SPD_THRESHOLD && wa < waMax) wa += (f * WEATHER_WIND_ACCUMULATE);        
-        if (wa > waMax) wa == waMax;
+        if (wa > waMax) wa = waMax;
         if (!isnan(f) && f <= WEATHER_WIND_SPD_THRESHOLD && wa > 0) wa -= ((WEATHER_WIND_SPD_THRESHOLD - f) / WEATHER_WIND_ACCUMULATE);
         if (wa < 0) wa = 0;
         if (wa > 0) safe = false;
@@ -62,17 +69,11 @@ bool Safety::isSafe() {
     #endif
   #endif
 
-  return safe;
+  this->safe = safe;
 }
 
 void Safety::poll() {
-  #if STAT_MAINS_SENSE != OFF
-    // time how long the mains power has been out, once a second here so that
-    // isSafe() can be called from anywhere (web, Alpaca, commands) without
-    // shortening the delay
-    if (sense.isOn(STAT_MAINS_SENSE)) delayForMains = 0; else
-    if (delayForMains <= STAT_MAINS_SAFETY_DELAY) delayForMains++;
-  #endif
+  update();
 
   #ifdef ROOF_PRESENT
     // auto close the roof at 8am if requested

@@ -1,6 +1,7 @@
 // -----------------------------------------------------------------------------------------------------------------------------
 // BMP280 (I2C) for Temperature and Pressure
 #include "TpBmp280.h"
+#include "WeatherSensor.h"
 
 #if defined(WEATHER_SENSOR_TP_BMP280) && WEATHER_SENSOR_TP_BMP280 != OFF
 
@@ -8,7 +9,7 @@
 
 #include <Adafruit_BMP280.h>          // https://github.com/adafruit/Adafruit_BMP280_Library
                                       // and https://github.com/adafruit/Adafruit_Sensor
-Adafruit_BMP280 bmp280SensorW;
+Adafruit_BMP280 bmp280SensorW(&HAL_WIRE);
 
 extern float _temperature;
 extern bool _temperatureAssigned;
@@ -40,11 +41,11 @@ bool Bmp280w::init() {
       VLF("success");
       if (!_temperatureAssigned) {
         _temperatureAssigned = true;
-        strcpy(_temperatureName, "Bosch BMP280 Temperature Sensor on I2C");
+        sstrcpy(_temperatureName, "Bosch BMP280 Temperature Sensor on I2C");
       }
       if (!_pressureAssigned) {
         _pressureAssigned = true;
-        strcpy(_pressureName, "Bosch BMP280 Pressure Sensor on I2C");
+        sstrcpy(_pressureName, "Bosch BMP280 Pressure Sensor on I2C");
       }
       active = true;
     } else { VLF("FAILED!"); }
@@ -58,8 +59,10 @@ void Bmp280w::poll() {
   if (!active) return;
 
   _temperature = bmp280SensorW.readTemperature();
+  weatherSensor.updated(WM_TEMPERATURE);
   tasks.yield(1000);
   _pressure = bmp280SensorW.readPressure()/100.0;
+  weatherSensor.updated(WM_PRESSURE);
   bmp280SensorW.takeForcedMeasurement();
 
 }

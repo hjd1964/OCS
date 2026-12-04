@@ -35,7 +35,7 @@ float _pressure = NAN;
 bool _pressureAssigned = false;
 char _pressureName[40] = "None";
 
-// 1 is Rain, 2 is Warn, and 3 is Dry
+// relative humidity in %
 float _humidity = NAN;
 bool _humidityAssigned = false;
 char _humidityName[40] = "None";
@@ -103,41 +103,95 @@ void WeatherSensor::init() {
   #endif
 }
 
+void WeatherSensor::updated(WeatherMeasure measure) {
+  if (isfinite(value(measure, false))) {
+    updateTime[measure] = millis();
+    updateMask |= 1U << measure;
+  }
+}
+
+float WeatherSensor::age(WeatherMeasure measure) {
+  if (measure < 0 || measure >= WM_COUNT || !(updateMask & (1U << measure))) return -1.0F;
+  return (uint32_t)(millis() - updateTime[measure])/1000.0F;
+}
+
+float WeatherSensor::age() {
+  float newest = -1.0F;
+  for (int i = 0; i < WM_COUNT; i++) {
+    float elapsed = age((WeatherMeasure)i);
+    if (elapsed >= 0.0F && (newest < 0.0F || elapsed < newest)) newest = elapsed;
+  }
+  return newest;
+}
+
+// Validate raw samples separately from their age so a new sample can recover
+// an expired reading. Expiry also clears the cached value until the next read.
+float WeatherSensor::value(WeatherMeasure measure, bool timed) {
+  if (measure < 0 || measure >= WM_COUNT) return NAN;
+  bool stale = timed && (!(updateMask & (1U << measure)) ||
+                        (uint32_t)(millis() - updateTime[measure]) >= WEATHER_SENSOR_TIMEOUT*1000UL);
+  switch (measure) {
+    case WM_TEMPERATURE:
+      if (stale || _temperature < -60.0F || _temperature > 60.0F) _temperature = NAN;
+      return _temperature;
+    case WM_SKY_TEMPERATURE:
+      if (stale || _skyTemperature < -100.0F || _skyTemperature > 100.0F) _skyTemperature = NAN;
+      return _skyTemperature;
+    case WM_WIND_SPEED:
+      if (stale || _windspeed < 0.0F || _windspeed > 250.0F) _windspeed = NAN;
+      return _windspeed;
+    case WM_PRESSURE:
+      if (stale || _pressure < 100.0F || _pressure > 1100.0F) _pressure = NAN;
+      return _pressure;
+    case WM_HUMIDITY:
+      if (_humidity > 100.0F) _humidity = 100.0F;
+      if (stale || _humidity < 0.0F) _humidity = NAN;
+      return _humidity;
+    case WM_RAIN:
+      if (stale || (_rainSense != 1.0F && _rainSense != 2.0F && _rainSense != 3.0F)) _rainSense = NAN;
+      return _rainSense;
+    case WM_SKY_QUALITY:
+      if (stale) _skyQuality = NAN;
+      return _skyQuality;
+    default: return NAN;
+  }
+}
+
 // -----------------------------------------------------------------------------------------------------------------
 // gets outside temperature in deg. C
-// returns NAN if not implemented or if there's an error
+// returns NAN if unavailable, expired, or invalid
 float WeatherSensor::temperature() {
-  if (!isnan(_temperature) && (_temperature < -60.0F || _temperature > 60.0F)) _temperature = NAN;
-  return _temperature;
+  return value(WM_TEMPERATURE);
 }
 char* WeatherSensor::temperatureName() { return _temperatureName; }
+bool WeatherSensor::hasTemperature() const { return _temperatureAssigned; }
 
 // -----------------------------------------------------------------------------------------------------------------
 // gets sky IR temperature in deg. C
-// returns NAN if not implemented or if there's an error
+// returns NAN if unavailable, expired, or invalid
 float WeatherSensor::skyTemperature() {
-  if (!isnan(_skyTemperature) && (_skyTemperature < -60.0F || _skyTemperature > 60.0F)) _skyTemperature = NAN;
-  return _skyTemperature;
+  return value(WM_SKY_TEMPERATURE);
 }
 char* WeatherSensor::skyTemperatureName() { return _skyTemperatureName; }
+bool WeatherSensor::hasSkyTemperature() const { return _skyTemperatureAssigned; }
 
 // -----------------------------------------------------------------------------------------------------------------
 // gets windspeed in kph
-// returns NAN if not implemented or if there's an error
+// returns NAN if unavailable, expired, or invalid
 float WeatherSensor::windspeed() {
-  if (!isnan(_windspeed) && (_windspeed < 0.0F || _windspeed > 250.0F)) _windspeed = NAN;
-  return _windspeed;
+  return value(WM_WIND_SPEED);
 }
 char* WeatherSensor::windspeedName() { return _windSpeedName; }
+bool WeatherSensor::hasWindspeed() const { return _windSpeedAssigned; }
 
 // -----------------------------------------------------------------------------------------------------------------
 // gets barometric pressure in mb
-// returns NAN if not implemented or if there's an error; absolute pressure
+// returns NAN if unavailable, expired, or invalid; absolute pressure
 float WeatherSensor::pressure() {
-  if (!isnan(_pressure) && (_pressure < 100.0F || _pressure > 1100.0F)) _pressure = NAN;
-  return _pressure;
+  return value(WM_PRESSURE);
 }
 char* WeatherSensor::pressureName() { return _pressureName; }
+bool WeatherSensor::hasPressure() const { return _pressureAssigned; }
 
 float WeatherSensor::pressureSeaLevel() {
   return (pressure()/powf(1.0-((float)(WEATHER_ALTITUDE))/44330.0F, 5.255F));
@@ -145,29 +199,28 @@ float WeatherSensor::pressureSeaLevel() {
 
 // -----------------------------------------------------------------------------------------------------------------
 // gets relative humidity in %
-// returns NAN if not implemented or if there's an error
+// returns NAN if unavailable, expired, or invalid
 float WeatherSensor::humidity() {
-  if (_humidity > 100.0) _humidity = 100.0;
-  if (_humidity < 0.0) _humidity = NAN;
-  return _humidity;
+  return value(WM_HUMIDITY);
 }
 char* WeatherSensor::humidityName() { return _humidityName; }
+bool WeatherSensor::hasHumidity() const { return _humidityAssigned; }
 
 // -----------------------------------------------------------------------------------------------------------------
 // gets rain sensor info. 1 is Rain, 2 is Warn, and 3 is Dry
-// return NAN if not implemented or if there's an error
+// returns NAN if unavailable, expired, or invalid
 float WeatherSensor::rain() {
-  if (_rainSense != 1.0F && _rainSense != 2.0F && _rainSense != 3.0F) _rainSense = NAN;
-  return _rainSense;
+  return value(WM_RAIN);
 }
 char* WeatherSensor::rainSenseName() { return _rainSenseName; }
 
 // -----------------------------------------------------------------------------------------------------------------
 // gets sky brightness in mag/arc-sec^2
-// returns NAN if not implemented or if there's an error
+// returns NAN if unavailable, expired, or invalid
 float WeatherSensor::skyQuality() {
-  return _skyQuality;
+  return value(WM_SKY_QUALITY);
 }
 char* WeatherSensor::skyQualityName() { return _skyQualityName; }
+bool WeatherSensor::hasSkyQuality() const { return _skyQualityAssigned; }
 
 WeatherSensor weatherSensor;

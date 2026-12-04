@@ -1,9 +1,10 @@
 // -----------------------------------------------------------------------------------------------------------------
 // gets windspeed in kph
 // this is for a cup anemometer where each rotation causes switch (or hall effect) open/close event(s)
-// the pin below counts the number of logic LOW to HIGH events in a given amount of time to calculate the RPM etc.
+// counts the configured rising or falling edges to calculate wind speed
 
 #include "WindCupAnem.h"
+#include "WeatherSensor.h"
 
 #if defined(WEATHER_SENSOR_WIND_CUP) && WEATHER_SENSOR_WIND_CUP != OFF
 
@@ -34,17 +35,27 @@ bool CupAnem::init() {
   if (_windSpeedAssigned) return false;
 
   int index = WEATHER_SENSOR_WIND_CUP - 1;
-  if (index < 0 || index > 7) return false;
+  if (index < 0 || index > 7 || sensePin[index] < 0) {
+    _windspeed = NAN;
+    DLF("WRN: CupAnem, configured Sense pin is unavailable");
+    return false;
+  }
+  const int interrupt = digitalPinToInterrupt(sensePin[index]);
+  if (interrupt == NOT_AN_INTERRUPT) {
+    _windspeed = NAN;
+    DLF("WRN: CupAnem, configured Sense pin does not support interrupts");
+    return false;
+  }
 
   VF("MSG: CupAnem, start monitor task (default rate priority 1)... ");
   if (tasks.add(WEATHER_SENSOR_SAMPLE_PERIOD, 0, true, 1, cupAnemWrapper, "weaCup")) {
     VLF("success");
     _windSpeedAssigned = true;
-    strcpy(_windSpeedName, "Generic Cup Anemometer on Digital Input");
+    sstrcpy(_windSpeedName, "Generic Cup Anemometer on Digital Input");
     if (WEATHER_SENSOR_WIND_EDGE == FALLING) {
-      attachInterrupt(digitalPinToInterrupt(sensePin[index]), cupAnemISR, FALLING);
+      attachInterrupt(interrupt, cupAnemISR, FALLING);
     } else if (WEATHER_SENSOR_WIND_EDGE == RISING) {
-      attachInterrupt(digitalPinToInterrupt(sensePin[index]), cupAnemISR, RISING);
+      attachInterrupt(interrupt, cupAnemISR, RISING);
     }
     active = true;
   } else { VLF("FAILED!"); }
@@ -68,6 +79,7 @@ void CupAnem::poll() {
   // convert pulses per sample period to PPM
   float PPM = pulseCountThisElapsed*(60000.0F/(float)timeElapsed);
   _windspeed = WEATHER_SENSOR_WIND_CUP2KPH(PPM);
+  weatherSensor.updated(WM_WIND_SPEED);
 }
 
 CupAnem cupAnem;

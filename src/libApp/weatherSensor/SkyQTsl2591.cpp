@@ -2,48 +2,50 @@
 // gets sky brightness in mag/arc-sec^2
 
 #include "SkyQTsl2591.h"
+#include "WeatherSensor.h"
 
 #if defined(WEATHER_SENSOR_SKYQ_TSL2591) && WEATHER_SENSOR_SKYQ_TSL2591 != OFF
 
 #define WEATHER_SKY_QUAL_ZERO         0.0 //    0.0, n. Where n=-2.0 to 2.0 (in mpsas) offset
 #define WEATHER_SKY_QUAL_SCALE        1.0 //    1.0, n. Where n=-0.5 to 1.5 (x) sensitivity scale factor
 
-// I2C addresses 0x28 and 0x29
+// The required library uses fixed I2C address 0x29.
 // using my customized library from https://github.com/hjd1964/Adafruit_TSL2591_Library
 #include <Adafruit_TSL2591.h>
 Adafruit_TSL2591 tlsSensor = Adafruit_TSL2591(2591);
 
 #include "../../lib/tasks/OnTask.h"
 
-extern float _temperature;
 extern float _skyQuality;
 extern bool _skyQualityAssigned;
 extern char _skyQualityName[40];
 
 void tsl2591Wrapper() { tsl2591w.poll(); }
 
-// setup cloud sensor
+// setup sky quality sensor
 bool Tsl2591w::init() {
   if (_skyQualityAssigned) return false;
 
   if (tlsSensor.begin()) {
-    // follow any I2C device in-library init with a reset of the I2C bus speed
+    // The required custom library uses Wire rather than HAL_WIRE.
     #ifdef HAL_WIRE_RESET_AFTER_CONNECT
-      HAL_WIRE.end();
-      HAL_WIRE.begin();
+      Wire.end();
+      Wire.begin();
     #endif
-    HAL_WIRE_SET_CLOCK();
+    #ifdef HAL_WIRE_CLOCK
+      Wire.setClock(HAL_WIRE_CLOCK);
+    #endif
 
     VF("MSG: Tsl2591w, start monitor task (rate 30s priority 7)... ");
     if (tasks.add(30000, 0, true, 7, tsl2591Wrapper, "weaTsl")) {
       VLF("success");
       _skyQualityAssigned = true;
-      strcpy(_skyQualityName, "AMS TSL2591 Ambient Light Sensor on I2C");
+      sstrcpy(_skyQualityName, "AMS TSL2591 Ambient Light Sensor on I2C");
       tlsSensor.setGain(TSL2591_GAIN_MED);                   // 1x _LOW, 25x _MED, 428x _HIGH, 9876x _MAX (higher gain = more sensitivity)
       tlsSensor.setTiming(TSL2591_INTEGRATIONTIME_300MS);    // _100MS, _200MS, _300MS, _400MS, _500MS, _600MS (higher integration time = more sensitivity)
       active = true;
     } else { VLF("FAILED!"); }
-  } else { DLF("WRN: Tsl2591w.init(), TSL2591 (I2C 0x28) not found"); }
+  } else { DLF("WRN: Tsl2591w.init(), TSL2591 (I2C 0x29) not found"); }
 
   return active;
 }
@@ -73,7 +75,7 @@ void Tsl2591w::poll() {
   if (!tlsSensor.autoscale(full, ir)) { _skyQuality = NAN; return; }
   
   // correct for sensor temperature sensitivity
-  float t = _temperature;
+  float t = weatherSensor.temperature();
   if (!isnan(t)) {
     full = tlsSensor.temperatureCorrectCh0(t, full);
     ir = tlsSensor.temperatureCorrectCh1(t, ir);
@@ -91,6 +93,7 @@ void Tsl2591w::poll() {
   last_mag_per_sq_arcsec_time = millis();
 
   _skyQuality = last_mag_per_sq_arcsec;
+  weatherSensor.updated(WM_SKY_QUALITY);
 }
 
 Tsl2591w tsl2591w;

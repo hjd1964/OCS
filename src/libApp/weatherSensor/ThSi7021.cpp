@@ -1,6 +1,7 @@
 // -----------------------------------------------------------------------------------------------------------------------------
 // Si7021 for Temperature and Relative Humidity
 #include "ThSi7021.h"
+#include "WeatherSensor.h"
 
 #if defined(WEATHER_SENSOR_TH_SI7021) && WEATHER_SENSOR_TH_SI7021 != OFF
 
@@ -11,7 +12,7 @@
   Adafruit_HTU21DF siSensorW = Adafruit_HTU21DF();
 #else
   #include <Adafruit_Si7021.h> // https://github.com/adafruit/Adafruit_Si7021
-  Adafruit_Si7021 siSensorW = Adafruit_Si7021();
+  Adafruit_Si7021 siSensorW(&HAL_WIRE);
 #endif
 
 
@@ -33,7 +34,12 @@ bool Si7021w::init() {
   if (!_temperatureAssigned) getT = true;
   if (!_humidityAssigned) getH = true;
 
-  if (siSensorW.begin()) {
+  #ifndef USE_SI7021_LIBRARY
+    bool found = siSensorW.begin(&HAL_WIRE);
+  #else
+    bool found = siSensorW.begin();
+  #endif
+  if (found) {
     // follow any I2C device in-library init with a reset of the I2C bus speed
     #ifdef HAL_WIRE_RESET_AFTER_CONNECT
       HAL_WIRE.end();
@@ -46,11 +52,11 @@ bool Si7021w::init() {
       VLF("success");
       if (!_temperatureAssigned) {
         _temperatureAssigned = true;
-        strcpy(_temperatureName, "Silicon Labs SI7021 Temperature Sensor");
+        sstrcpy(_temperatureName, "Silicon Labs SI7021 Temperature Sensor");
       }
       if (!_humidityAssigned) {
         _humidityAssigned = true;
-        strcpy(_humidityName, "Silicon Labs SI7021 Humidity Sensor");
+        sstrcpy(_humidityName, "Silicon Labs SI7021 Humidity Sensor");
       }
       active = true;
     } else { VLF("FAILED!"); }
@@ -63,9 +69,15 @@ bool Si7021w::init() {
 void Si7021w::poll() {
   if (!active) return;
 
-  if (getT) _temperature = siSensorW.readTemperature();
+  if (getT) {
+    _temperature = siSensorW.readTemperature();
+    weatherSensor.updated(WM_TEMPERATURE);
+  }
   tasks.yield(500);
-  if (getH) _humidity = siSensorW.readHumidity();
+  if (getH) {
+    _humidity = siSensorW.readHumidity();
+    weatherSensor.updated(WM_HUMIDITY);
+  }
 }
 
 Si7021w si7021w;

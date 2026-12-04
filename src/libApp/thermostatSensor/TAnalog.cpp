@@ -1,6 +1,7 @@
 // -----------------------------------------------------------------------------------------------------------------------------
 // Analog for inside Temperature (TMP36, LM35, etc.)
 #include "TAnalog.h"
+#include "ThermostatSensor.h"
 
 #if defined(THERMOSTAT_SENSOR_T_ANALOG) && THERMOSTAT_SENSOR_T_ANALOG != OFF
 
@@ -30,7 +31,8 @@ bool AnalogTemperaturet::init() {
 void AnalogTemperaturet::poll() {
   if (!active) return;
 
-  _inside_temperature = THERMOSTAT_SENSOR_T_ANALOG2DEGC(analog.read(THERMOSTAT_SENSOR_T_ANALOG));
+  _inside_temperature = THERMOSTAT_SENSOR_T_ANALOG2DEGC(analogInputs.read(THERMOSTAT_SENSOR_T_ANALOG));
+  thermostatSensor.updated(TM_TEMPERATURE);
 }
 
 AnalogTemperaturet analogTemperaturet;

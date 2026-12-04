@@ -1,6 +1,7 @@
 // -----------------------------------------------------------------------------------------------------------------
 // DHT11, 22, etc. for inside Temperature and Relative Humidity
 #include "ThDht.h"
+#include "ThermostatSensor.h"
 
 #if defined(THERMOSTAT_SENSOR_TH_DHT) && THERMOSTAT_SENSOR_TH_DHT != OFF
 
@@ -14,7 +15,7 @@ extern bool _inside_humidityAssigned;
 
 void thermostatDhtWrapper() { dhtt.poll(); }
 
-// setup anemometer
+// setup indoor temperature and humidity sensor
 bool Dhtt::init() {
   if (active) return true;
 
@@ -23,10 +24,10 @@ bool Dhtt::init() {
   if (!_inside_temperatureAssigned) getT = true;
   if (!_inside_humidityAssigned) getH = true;
 
-  int index = WEATHER_SENSOR_TH_DHT - 1;
-  if (index < 0 || index > 7) return false;
+  int index = THERMOSTAT_SENSOR_TH_DHT - 1;
+  if (index < 0 || index > 7 || sensePin[index] < 0) return false;
 
-  dhtSensor = new DHT(sensePin[index], WEATHER_SENSOR_TH_DHT_TYPE);
+  dhtSensor = new DHT(sensePin[index], THERMOSTAT_SENSOR_TH_DHT_TYPE);
   dhtSensor->begin();
 
   VF("MSG: Dhtt, start monitor task (default rate priority 7)... ");
@@ -44,9 +45,15 @@ bool Dhtt::init() {
 void Dhtt::poll() {
   if (!active) return;
 
-  if (getT) _inside_temperature = dhtSensor->readTemperature();
+  if (getT) {
+    _inside_temperature = dhtSensor->readTemperature();
+    thermostatSensor.updated(TM_TEMPERATURE);
+  }
   tasks.yield(500);
-  if (getH) _inside_humidity = dhtSensor->readHumidity();
+  if (getH) {
+    _inside_humidity = dhtSensor->readHumidity();
+    thermostatSensor.updated(TM_HUMIDITY);
+  }
 }
 
 Dhtt dhtt;

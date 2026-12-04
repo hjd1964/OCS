@@ -1,18 +1,21 @@
 // AutoClose plugin
 #include "AutoClose.h"
+#include "../../lib/gpioEx/GpioEx.h"
 #include <TimeLib.h>
 
 void autoCloseWrapper() { autoClose.poll(); }
 
-bool isTimeValid() { return (now() < 315360000); }
+bool isTimeValid() { return timeStatus() != timeNotSet; }
 
 void AutoClose::init() {
-    VF("MSG: AutoClose, start monitor task (rate 1s priority 3)... ");
-    pinMode(AUTOCLOSE_OUTPUT_PIN, OUTPUT);
-    digitalWrite(AUTOCLOSE_OUTPUT_PIN, !AUTOCLOSE_OUTPUT_ON); // Ensure off
+    VF("MSG: AutoClose, start monitor task (rate 100ms priority 3)... ");
+    #if AUTOCLOSE_OUTPUT_PIN != OFF
+    pinModeEx2(AUTOCLOSE_OUTPUT_PIN, OUTPUT, !AUTOCLOSE_OUTPUT_ON); // Ensure off
+    #endif
     if (tasks.add(100, 0, true, 3, autoCloseWrapper, "AutoClose")) { VLF("success"); } else { VLF("FAILED!"); }
 }
 void AutoClose::updateWarningOutput() {
+    #if AUTOCLOSE_OUTPUT_PIN != OFF
     if (!overrideEnabled) {
         digitalWrite(AUTOCLOSE_OUTPUT_PIN, !AUTOCLOSE_OUTPUT_ON);
         outputState = false;
@@ -25,55 +28,21 @@ void AutoClose::updateWarningOutput() {
         digitalWrite(AUTOCLOSE_OUTPUT_PIN, outputState ? AUTOCLOSE_OUTPUT_ON : !AUTOCLOSE_OUTPUT_ON);
         lastToggle = now;
     }
+    #endif
 }
 
-bool AutoClose::isSafe() {
-    bool safe = true;
-    int safetyDeviceCount = 0;
-
-    #if STAT_MAINS_SENSE != OFF
-        if (sense.isOn(STAT_MAINS_SENSE)) {
-            delayForMains = 0;
-        } else {
-            if (delayForMains < STAT_MAINS_SAFETY_DELAY) delayForMains++; else safe = false;
-        }
-        safetyDeviceCount++;
+bool AutoClose::isSafe() const {
+    #if STAT_MAINS_SENSE != OFF || WEATHER_RAIN == ON || WEATHER_CLOUD_CVR == ON || WEATHER_WIND_SPD == ON
+        return safety.isSafe();
+    #else
+        return false;
     #endif
-
-    #ifdef WEATHER_PRESENT
-        float f;
-        UNUSED(f);
-
-        #if WEATHER_RAIN == ON
-            f = weatherSensor.rain();
-            if (isnan(f) || f < 2.0F) safe = false;
-            safetyDeviceCount++;
-        #endif
-        #if WEATHER_CLOUD_CVR == ON
-            f = weather.getAvgSkyDiffTemp();
-            if (isnan(f) || f < -200 || f > WEATHER_SAFE_THRESHOLD) safe = false;
-            safetyDeviceCount++;
-        #endif
-        #if WEATHER_WIND_SPD == ON
-            f = weatherSensor.windspeed();
-            if (isnan(f) || f < 0 || f > WEATHER_WIND_SPD_THRESHOLD) safe = false;
-            #if WEATHER_WIND_ACCUMULATE > 0
-                if (!isnan(f) && f > WEATHER_WIND_SPD_THRESHOLD && wa < waMax) wa += (f * WEATHER_WIND_ACCUMULATE);
-                if (wa > waMax) wa = waMax;
-                if (!isnan(f) && f <= WEATHER_WIND_SPD_THRESHOLD && wa > 0) wa -= ((WEATHER_WIND_SPD_THRESHOLD - f) / WEATHER_WIND_ACCUMULATE);
-                if (wa < 0) wa = 0;
-                if (wa > 0) safe = false;
-            #endif
-            safetyDeviceCount++;
-        #endif
-    #endif
-    if (safetyDeviceCount == 0) safe = false;
-    lastIsSafe = safe;
-    return safe;
 }
 
 void AutoClose::poll() {
-    // Duplicate Safety::poll() logic for autoclose, but only if ROOF_AUTOCLOSE_SAFETY == OFF
+    lastIsSafe = isSafe();
+
+    // The plugin controls closing only when standard safety closing is disabled.
     #if defined(ROOF_PRESENT) && (ROOF_AUTOCLOSE_SAFETY == OFF)
     if (!overrideEnabled) {    
       if (roofAutoClose && isTimeValid()) {
@@ -83,7 +52,7 @@ void AutoClose::poll() {
             }
             if (hour() != 8) roofAutoCloseInitiated = false;
         }
-      if (!isSafe()) {
+      if (!lastIsSafe) {
         // if the roof isn't closed, and motion is idle, close it
         if (!roof.isClosed() && !roof.isMoving()) roof.close();
       }

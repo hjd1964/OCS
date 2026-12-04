@@ -1,6 +1,7 @@
 // -----------------------------------------------------------------------------------------------------------------------------
 // BME280 (I2C) for inside Temperature, Pressure, and Humidity
 #include "TphBme280.h"
+#include "ThermostatSensor.h"
 
 #if defined(THERMOSTAT_SENSOR_TPH_BME280) && THERMOSTAT_SENSOR_TPH_BME280 != OFF
 
@@ -26,7 +27,7 @@ bool Bme280t::init() {
 
   if (_inside_temperatureAssigned || _inside_pressureAssigned || _inside_humidityAssigned) return false;
 
-  if (bme280SensorT.begin(THERMOSTAT_SENSOR_TPH_BME280)) {
+  if (bme280SensorT.begin(THERMOSTAT_SENSOR_TPH_BME280, &HAL_WIRE)) {
     bme280SensorT.setSampling(Adafruit_BME280::MODE_FORCED, Adafruit_BME280::SAMPLING_X1, Adafruit_BME280::SAMPLING_X1,
                               Adafruit_BME280::SAMPLING_X1, Adafruit_BME280::FILTER_OFF);
     // follow any I2C device in-library init with a reset of the I2C bus speed
@@ -53,10 +54,13 @@ bool Bme280t::init() {
 void Bme280t::poll() {
   if (!active) return;
   _inside_temperature = bme280SensorT.readTemperature();
+  thermostatSensor.updated(TM_TEMPERATURE);
   tasks.yield(1000);
   _inside_pressure = bme280SensorT.readPressure()/100.0;
+  thermostatSensor.updated(TM_PRESSURE);
   tasks.yield(1000);
   _inside_humidity = bme280SensorT.readHumidity();
+  thermostatSensor.updated(TM_HUMIDITY);
   bme280SensorT.takeForcedMeasurement();
 }
 

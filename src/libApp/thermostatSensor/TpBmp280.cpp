@@ -1,6 +1,7 @@
 // -----------------------------------------------------------------------------------------------------------------------------
 // BMP280 (I2C) for inside Temperature and Pressure
 #include "TpBmp280.h"
+#include "ThermostatSensor.h"
 
 #if defined(THERMOSTAT_SENSOR_TP_BMP280) && THERMOSTAT_SENSOR_TP_BMP280 != OFF
 
@@ -8,7 +9,7 @@
 
 #include <Adafruit_BMP280.h>          // https://github.com/adafruit/Adafruit_BMP280_Library
                                       // and https://github.com/adafruit/Adafruit_Sensor
-Adafruit_BMP280 bmp280SensorT;
+Adafruit_BMP280 bmp280SensorT(&HAL_WIRE);
 
 extern float _inside_temperature;
 extern bool _inside_temperatureAssigned;
@@ -49,8 +50,10 @@ bool Bmp280t::init() {
 void Bmp280t::poll() {
   if (!active) return;
   _inside_temperature = bmp280SensorT.readTemperature();
+  thermostatSensor.updated(TM_TEMPERATURE);
   tasks.yield(1000);
   _inside_pressure = bmp280SensorT.readPressure()/100.0;
+  thermostatSensor.updated(TM_PRESSURE);
   bmp280SensorT.takeForcedMeasurement();
 }
 

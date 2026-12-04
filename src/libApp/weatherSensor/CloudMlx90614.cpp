@@ -2,6 +2,7 @@
 // gets sky IR (Cloud detection) temperature in deg. C
 
 #include "CloudMlx90614.h"
+#include "WeatherSensor.h"
 
 #if defined(WEATHER_SENSOR_CLOUD_MLX90614) && WEATHER_SENSOR_CLOUD_MLX90614 != OFF
 
@@ -24,7 +25,7 @@ bool Mlx90614w::init() {
   if (_skyTemperatureAssigned) return false;
 
   delay(10);
-  if (mlxSensor.begin(WEATHER_SENSOR_CLOUD_MLX90614)) {
+  if (mlxSensor.begin(WEATHER_SENSOR_CLOUD_MLX90614, &HAL_WIRE)) {
     // follow any I2C device in-library init with a reset of the I2C bus speed
     #ifdef HAL_WIRE_RESET_AFTER_CONNECT
       HAL_WIRE.end();
@@ -36,7 +37,7 @@ bool Mlx90614w::init() {
     if (tasks.add(WEATHER_SENSOR_SAMPLE_PERIOD, 0, true, 7, mlx90614Wrapper, "weaMlx")) {
       VLF("success");
       _skyTemperatureAssigned = true;
-      sprintf(_skyTemperatureName, "Melexis MLX90614 IR Sensor on I2C");
+      sstrcpy(_skyTemperatureName, "Melexis MLX90614 IR Sensor on I2C");
       active = true;
     } else { VLF("FAILED!"); }
   } else { DF("WRN: Mlx90614w.init(), MLX90614 (I2C 0x"); if (DEBUG != OFF) SERIAL_DEBUG.print(WEATHER_SENSOR_CLOUD_MLX90614, HEX); DLF(") not found"); }
@@ -50,6 +51,7 @@ void Mlx90614w::poll() {
 
   _skyTemperature = mlxSensor.readObjectTempC(); 
   if (_skyTemperature < -100.0 || _skyTemperature > 100.0) _skyTemperature = NAN;
+  weatherSensor.updated(WM_SKY_TEMPERATURE);
 }
 
 Mlx90614w mlx90614w;
