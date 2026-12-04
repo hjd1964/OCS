@@ -5,6 +5,7 @@
 
 #if ASCOM_ALPACA_SERVER == ON
 
+#include <stdlib.h>
 #include <ArduinoJson.h>
 #include "Alpaca.h"
 
@@ -28,18 +29,63 @@ String alpacaArgLowerCase(String id) {
   return EmptyStr;
 }
 
-// Start for html Json frame
-void alpacaJsonStart() {
+void AlpacaConnection::handleConnected() {
+  if (!alpacaJsonStart(HTTP_GET, HTTP_PUT)) return;
+  if (apc.method() == HTTP_GET) {
+    alpacaJsonDoc["Value"] = isConnected();
+    alpacaJsonFinish(NoException, "");
+    return;
+  }
+  String connected = alpacaArgLowerCase("connected");
+  if (!connected.equals("true") && !connected.equals("false")) {
+    alpacaJsonFinish(InvalidValueException, InvalidValueMessage);
+    return;
+  }
+
+  // Requests without a ClientID share client 0.
+  String id = alpacaArgLowerCase("clientid");
+  uint32_t clientId = 0;
+  for (unsigned int i = 0; i < id.length(); i++) {
+    if (id[i] < '0' || id[i] > '9' || clientId > (UINT32_MAX - (id[i] - '0'))/10) {
+      alpacaJsonFinish(InvalidValueException, "Invalid ClientID");
+      return;
+    }
+    clientId = clientId*10 + id[i] - '0';
+  }
+
+  uint8_t index = 0;
+  while (index < count && clients[index] != clientId) index++;
+  if (connected.equals("true")) {
+    if (index == count) {
+      if (count == capacity) {
+        alpacaJsonFinish(InvalidOperationException, "Too many connected clients");
+        return;
+      }
+      clients[count++] = clientId;
+    }
+  } else if (index < count) {
+    clients[index] = clients[--count];
+  }
+  alpacaJsonFinish(NoException, "");
+}
+
+// Validate the HTTP method before starting a JSON response.
+bool alpacaJsonStart(int method, int alternate) {
+  if (apc.method() != method && apc.method() != alternate) {
+    handleRequestFailed();
+    return false;
+  }
   apc.setContentLength(CONTENT_LENGTH_UNKNOWN);
   apc.send(200, "application/json", String());
   alpacaJsonDoc.clear();
+  return true;
 }
 
-// End of html Json frame
+// Finish the JSON response.
 void alpacaJsonFinish(int errorNumber, String errorMessage) {
   alpacaJsonDoc["ServerTransactionID"] = alpacaServerTransactionID++;
-  String v = alpacaArgLowerCase("ClientTransactionID");
-  if (!v.equals(EmptyStr)) { alpacaJsonDoc["ClientTransactionID"] = v.toInt(); }
+  String v = alpacaArgLowerCase("clienttransactionid");
+  alpacaJsonDoc["ClientTransactionID"] = (uint32_t)strtoul(v.c_str(), nullptr, 10);
   alpacaJsonDoc["ErrorNumber"] = errorNumber;
   alpacaJsonDoc["ErrorMessage"] = errorMessage;
   String result;
@@ -49,37 +95,37 @@ void alpacaJsonFinish(int errorNumber, String errorMessage) {
 }
 
 void alpacaMethodNotImplemented() {
-  alpacaJsonStart();
+  if (!alpacaJsonStart(HTTP_PUT)) return;
   alpacaJsonDoc["Value"] = "";
-  alpacaJsonFinish(NoException, "");
+  alpacaJsonFinish(NotImplementedException, NotImplementedMessage);
 }
 
 void alpacaDescription() {
-  alpacaJsonStart();
+  if (!alpacaJsonStart()) return;
   alpacaJsonDoc["Value"] = "ONCUE OCS w/" PINMAP_STR;
   alpacaJsonFinish(NoException, "");
 }
 
 void alpacaDriverInfo() {
-  alpacaJsonStart();
+  if (!alpacaJsonStart()) return;
   alpacaJsonDoc["Value"] = "OCS Alpaca Driver for Dome, Observing Conditions, Safety, and Switch version " ALPACA_DRIVER_VERSION;
   alpacaJsonFinish(NoException, "");
 }
 
 void alpacaDriverVersion() {
-  alpacaJsonStart();
+  if (!alpacaJsonStart()) return;
   alpacaJsonDoc["Value"] = ALPACA_DRIVER_VERSION;
   alpacaJsonFinish(NoException, "");
 }
 
-void alpacaInterfaceVersion() {
-  alpacaJsonStart();
-  alpacaJsonDoc["Value"] = ALPACA_INTERFACE_VERSION;
+void alpacaInterfaceVersion(int version) {
+  if (!alpacaJsonStart()) return;
+  alpacaJsonDoc["Value"] = version;
   alpacaJsonFinish(NoException, "");
 }
 
 void alpacaName() {
-  alpacaJsonStart();
+  if (!alpacaJsonStart()) return;
   alpacaJsonDoc["Value"] = "OCS Alpaca Driver";
   alpacaJsonFinish(NoException, "");
 }
@@ -87,13 +133,13 @@ void alpacaName() {
 // common defaults
 
 void alpacaDefaultAction() {
-  alpacaJsonStart();
+  if (!alpacaJsonStart(HTTP_PUT)) return;
   alpacaJsonDoc["Value"] = "";
   alpacaJsonFinish(NotImplementedException, "Action Not Implemented");
 }
 
 void alpacaDefaultSupportedActions() {
-  alpacaJsonStart();
+  if (!alpacaJsonStart()) return;
   alpacaJsonDoc["Value"].to<JsonArray>();
   alpacaJsonFinish(NoException, "");
 }

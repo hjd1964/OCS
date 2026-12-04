@@ -11,147 +11,148 @@
 #include "../libApp/weatherSensor/WeatherSensor.h"
 
 extern JsonDocument alpacaJsonDoc;
-int32_t observingConditionsConnected = 0;
+AlpacaConnection observingConditionsConnection;
 
 void alpacaObservingConditionsConnected() {
-  int exceptionCode = NoException;
-  String exceptionValue = "";
-
-  alpacaJsonStart();
-  String connected = alpacaArgLowerCase("connected");
-  if (!connected.equals(EmptyStr)) {
-    if (connected.equals("true")) observingConditionsConnected++; else
-    if (connected.equals("false")) observingConditionsConnected--; else {
-      exceptionCode = InvalidValueException;
-      exceptionValue = "Connected: Invalid value";
-    }
-    if (observingConditionsConnected < 0) observingConditionsConnected = 0;
-  } else {
-    alpacaJsonDoc["Value"] = observingConditionsConnected > 0;
-  }
-  alpacaJsonFinish(exceptionCode, exceptionValue);
+  observingConditionsConnection.handleConnected();
 }
 
 void alpacaObservingConditionsAveragePeriod() {
-  alpacaJsonStart();
+  if (!alpacaJsonStart(HTTP_GET, HTTP_PUT)) return;
   String v = alpacaArgLowerCase("averageperiod");
-  if (!v.equals(EmptyStr)) {
-    float averagePeriod = atof(v.c_str());
-    if (abs(averagePeriod) > 0.0000001) { alpacaJsonFinish(InvalidValueException, "Invalid value, use 0.0 for instantaneous"); return; }
+  if (apc.method() == HTTP_PUT) {
+    double averagePeriod;
+    if (!convert.atof2(v.c_str(), &averagePeriod) || abs(averagePeriod) > 0.0000001) { alpacaJsonFinish(InvalidValueException, "Invalid value, use 0.0 for instantaneous"); return; }
   } else {
-    alpacaJsonDoc["Value"] = 0.0; // approximately 60 second averages, close enough to call instantaneous
+    alpacaJsonDoc["Value"] = 0.0; // no additional averaging
   }
   alpacaJsonFinish(NoException, "");
 }
 
 void alpacaObservingConditionsCloudCover() {
-  alpacaJsonStart();
-  if (!observingConditionsConnected) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
-  if (isnan(weather.cloudCover())) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
-  alpacaJsonDoc["Value"] = weather.cloudCover();
+  if (!alpacaJsonStart()) return;
+  if (!observingConditionsConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
+  if (WEATHER_CLOUD_CVR != ON || !weatherSensor.hasSkyTemperature() || !weatherSensor.hasTemperature()) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
+  float value = weather.cloudCover();
+  if (isnan(value)) { alpacaJsonFinish(DriverException, "Cloud cover reading unavailable"); return; }
+  alpacaJsonDoc["Value"] = value;
   alpacaJsonFinish(NoException, "");
 }
 
 void alpacaObservingConditionsDewPoint() {
-  alpacaJsonStart();
-  if (!observingConditionsConnected) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
-  if (isnan(weatherSensor.temperature()) || isnan(weatherSensor.humidity())) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
-  alpacaJsonDoc["Value"] = weatherSensor.temperature() - (100.0 - weatherSensor.humidity())/5.0;
+  if (!alpacaJsonStart()) return;
+  if (!observingConditionsConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
+  if (!weatherSensor.hasTemperature() || !weatherSensor.hasHumidity()) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
+  float temperature = weatherSensor.temperature();
+  float humidity = weatherSensor.humidity();
+  if (isnan(temperature) || isnan(humidity)) { alpacaJsonFinish(DriverException, "Dew point reading unavailable"); return; }
+  alpacaJsonDoc["Value"] = temperature - (100.0 - humidity)/5.0;
   alpacaJsonFinish(NoException, "");
 }
 
 void alpacaObservingConditionsHumidity() {
-  alpacaJsonStart();
-  if (!observingConditionsConnected) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
-  if (isnan(weatherSensor.humidity())) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
-  alpacaJsonDoc["Value"] = weatherSensor.humidity();
+  if (!alpacaJsonStart()) return;
+  if (!observingConditionsConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
+  if (!weatherSensor.hasHumidity()) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
+  float value = weatherSensor.humidity();
+  if (isnan(value)) { alpacaJsonFinish(DriverException, "Humidity reading unavailable"); return; }
+  alpacaJsonDoc["Value"] = value;
   alpacaJsonFinish(NoException, "");
 }
 
 void alpacaObservingConditionsPressure() {
-  alpacaJsonStart();
-  if (!observingConditionsConnected) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
-  if (isnan(weatherSensor.pressure())) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
-  alpacaJsonDoc["Value"] = weatherSensor.pressure();
+  if (!alpacaJsonStart()) return;
+  if (!observingConditionsConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
+  if (!weatherSensor.hasPressure()) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
+  float value = weatherSensor.pressure();
+  if (isnan(value)) { alpacaJsonFinish(DriverException, "Pressure reading unavailable"); return; }
+  alpacaJsonDoc["Value"] = value;
   alpacaJsonFinish(NoException, "");
 }
 
 void alpacaObservingConditionsRainRate() {
-  alpacaJsonStart();
-  if (!observingConditionsConnected) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
+  if (!alpacaJsonStart()) return;
+  if (!observingConditionsConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
   alpacaJsonFinish(NotImplementedException, NotImplementedMessage);
 }
 
 void alpacaObservingConditionsSkyBrightness() {
-  alpacaJsonStart();
-  if (!observingConditionsConnected) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
+  if (!alpacaJsonStart()) return;
+  if (!observingConditionsConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
   alpacaJsonFinish(NotImplementedException, NotImplementedMessage);
 }
 
 void alpacaObservingConditionsSkyQuality() {
-  alpacaJsonStart();
-  if (!observingConditionsConnected) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
-  if (isnan(weatherSensor.skyQuality())) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
-  alpacaJsonDoc["Value"] = weatherSensor.skyQuality();
+  if (!alpacaJsonStart()) return;
+  if (!observingConditionsConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
+  if (!weatherSensor.hasSkyQuality()) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
+  float value = weatherSensor.skyQuality();
+  if (isnan(value)) { alpacaJsonFinish(DriverException, "Sky quality reading unavailable"); return; }
+  alpacaJsonDoc["Value"] = value;
   alpacaJsonFinish(NoException, "");
 }
 
 void alpacaObservingConditionsSkyTemperature() {
-  alpacaJsonStart();
-  if (!observingConditionsConnected) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
-  if (isnan(weatherSensor.skyTemperature())) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
-  alpacaJsonDoc["Value"] = weatherSensor.skyTemperature();
+  if (!alpacaJsonStart()) return;
+  if (!observingConditionsConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
+  if (!weatherSensor.hasSkyTemperature()) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
+  float value = weatherSensor.skyTemperature();
+  if (isnan(value)) { alpacaJsonFinish(DriverException, "Sky temperature reading unavailable"); return; }
+  alpacaJsonDoc["Value"] = value;
   alpacaJsonFinish(NoException, "");
 }
 
 void alpacaObservingConditionsStarFwhm() {
-  alpacaJsonStart();
+  if (!alpacaJsonStart()) return;
   alpacaJsonFinish(NotImplementedException, NotImplementedMessage);
 }
 
 void alpacaObservingConditionsTemperature() {
-  alpacaJsonStart();
-  if (!observingConditionsConnected) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
-  if (isnan(weatherSensor.temperature())) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
-  alpacaJsonDoc["Value"] = weatherSensor.temperature();
+  if (!alpacaJsonStart()) return;
+  if (!observingConditionsConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
+  if (!weatherSensor.hasTemperature()) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
+  float value = weatherSensor.temperature();
+  if (isnan(value)) { alpacaJsonFinish(DriverException, "Temperature reading unavailable"); return; }
+  alpacaJsonDoc["Value"] = value;
   alpacaJsonFinish(NoException, "");
 }
 
 void alpacaObservingConditionsWindDirection() {
-  alpacaJsonStart();
-  if (!observingConditionsConnected) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
+  if (!alpacaJsonStart()) return;
+  if (!observingConditionsConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
   alpacaJsonFinish(NotImplementedException, NotImplementedMessage);
 }
 
 void alpacaObservingConditionsWindGust() {
-  alpacaJsonStart();
-  if (!observingConditionsConnected) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
+  if (!alpacaJsonStart()) return;
+  if (!observingConditionsConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
   alpacaJsonFinish(NotImplementedException, NotImplementedMessage);
 }
 
 void alpacaObservingConditionsWindSpeed() {
-  alpacaJsonStart();
-  if (!observingConditionsConnected) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
-  if (isnan(weatherSensor.windspeed())) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
-  alpacaJsonDoc["Value"] = weatherSensor.windspeed()/3.6;
+  if (!alpacaJsonStart()) return;
+  if (!observingConditionsConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
+  if (!weatherSensor.hasWindspeed()) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
+  float value = weatherSensor.windspeed();
+  if (isnan(value)) { alpacaJsonFinish(DriverException, "Wind speed reading unavailable"); return; }
+  alpacaJsonDoc["Value"] = value/3.6;
   alpacaJsonFinish(NoException, "");
 }
 
 void alpacaObservingConditionsRefresh() {
-  alpacaJsonStart();
-  if (!observingConditionsConnected) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
+  if (!alpacaJsonStart(HTTP_PUT)) return;
+  if (!observingConditionsConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
   alpacaJsonFinish(NotImplementedException, NotImplementedMessage);
 }
 
 void alpacaObservingConditionsSensorDescription() {
-  alpacaJsonStart();
-  if (!observingConditionsConnected) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
+  if (!alpacaJsonStart()) return;
 
   String sensorName = alpacaArgLowerCase("sensorname");
   if (sensorName.equals("cloudcover")) {
-    if (!isnan(weatherSensor.skyTemperature()) && !isnan(weatherSensor.temperature())) {
+    if (WEATHER_CLOUD_CVR == ON && weatherSensor.hasSkyTemperature() && weatherSensor.hasTemperature()) {
       char temp[128] = "";
-      strcpy(temp, weatherSensor.skyTemperatureName());
+      sstrcpy(temp, weatherSensor.skyTemperatureName());
       strcat(temp, " & ");
       strcat(temp, weatherSensor.temperatureName());
       alpacaJsonDoc["Value"] = temp;
@@ -163,9 +164,9 @@ void alpacaObservingConditionsSensorDescription() {
   } else
 
   if (sensorName.equals("dewpoint")) {
-    if (!isnan(weatherSensor.temperature()) && !isnan(weatherSensor.humidity())) {
+    if (weatherSensor.hasTemperature() && weatherSensor.hasHumidity()) {
       char temp[128] = "";
-      strcpy(temp, weatherSensor.temperatureName());
+      sstrcpy(temp, weatherSensor.temperatureName());
       strcat(temp, " & ");
       strcat(temp, weatherSensor.humidityName());
       alpacaJsonDoc["Value"] = temp;
@@ -177,7 +178,7 @@ void alpacaObservingConditionsSensorDescription() {
   } else
 
   if (sensorName.equals("humidity")) {
-    if (!isnan(weatherSensor.humidity())) {
+    if (weatherSensor.hasHumidity()) {
       alpacaJsonDoc["Value"] = weatherSensor.humidityName();
       alpacaJsonFinish(NoException, "");
     } else {
@@ -187,7 +188,7 @@ void alpacaObservingConditionsSensorDescription() {
   } else
 
   if (sensorName.equals("pressure")) {
-    if (!isnan(weatherSensor.pressure())) {
+    if (weatherSensor.hasPressure()) {
       alpacaJsonDoc["Value"] = weatherSensor.pressureName();
       alpacaJsonFinish(NoException, "");
     } else {
@@ -207,7 +208,7 @@ void alpacaObservingConditionsSensorDescription() {
   } else
 
   if (sensorName.equals("skyquality")) {
-    if (!isnan(weatherSensor.skyQuality())) {
+    if (weatherSensor.hasSkyQuality()) {
       alpacaJsonDoc["Value"] = weatherSensor.skyQualityName();
       alpacaJsonFinish(NoException, "");
     } else {
@@ -222,7 +223,7 @@ void alpacaObservingConditionsSensorDescription() {
   } else
 
   if (sensorName.equals("skytemperature")) {
-    if (!isnan(weatherSensor.skyTemperature())) {
+    if (weatherSensor.hasSkyTemperature()) {
       alpacaJsonDoc["Value"] = weatherSensor.skyTemperatureName();
       alpacaJsonFinish(NoException, "");
     } else {
@@ -232,7 +233,7 @@ void alpacaObservingConditionsSensorDescription() {
   } else
 
   if (sensorName.equals("temperature")) {
-    if (!isnan(weatherSensor.temperature())) {
+    if (weatherSensor.hasTemperature()) {
       alpacaJsonDoc["Value"] = weatherSensor.temperatureName();
       alpacaJsonFinish(NoException, "");
     } else {
@@ -252,7 +253,7 @@ void alpacaObservingConditionsSensorDescription() {
   } else
 
   if (sensorName.equals("windspeed")) {
-    if (!isnan(weatherSensor.windspeed())) {
+    if (weatherSensor.hasWindspeed()) {
       alpacaJsonDoc["Value"] = weatherSensor.windspeedName();
       alpacaJsonFinish(NoException, "");
     } else {
@@ -268,103 +269,62 @@ void alpacaObservingConditionsSensorDescription() {
 }
 
 void alpacaObservingConditionsTimeSinceLastUpdate() {
-  alpacaJsonStart();
-  if (!observingConditionsConnected) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
+  if (!alpacaJsonStart()) return;
+  if (!observingConditionsConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
 
   String sensorName = alpacaArgLowerCase("sensorname");
-  alpacaJsonDoc["Value"] = 0;
+  bool supported = false;
+  float age = -1.0F;
 
   if (sensorName.length() == 0) {
-    alpacaJsonFinish(NoException, "");
+    supported = true;
+    age = weatherSensor.age();
   } else
-
   if (sensorName.equals("cloudcover")) {
-    if (!isnan(weatherSensor.skyTemperature()) && !isnan(weatherSensor.temperature())) {
-      alpacaJsonFinish(NoException, "");
-    } else {
-      alpacaJsonFinish(NotImplementedException, NotImplementedMessage);
-    }
+    supported = WEATHER_CLOUD_CVR == ON && weatherSensor.hasSkyTemperature() && weatherSensor.hasTemperature();
+    float skyAge = weatherSensor.age(WM_SKY_TEMPERATURE);
+    float ambientAge = weatherSensor.age(WM_TEMPERATURE);
+    if (skyAge >= 0.0F && ambientAge >= 0.0F) age = max(skyAge, ambientAge);
   } else
-
   if (sensorName.equals("dewpoint")) {
-    if (!isnan(weatherSensor.temperature()) && !isnan(weatherSensor.humidity())) {
-      alpacaJsonFinish(NoException, "");
-    } else {
-      alpacaJsonFinish(NotImplementedException, NotImplementedMessage);
-    }
+    supported = weatherSensor.hasTemperature() && weatherSensor.hasHumidity();
+    float temperatureAge = weatherSensor.age(WM_TEMPERATURE);
+    float humidityAge = weatherSensor.age(WM_HUMIDITY);
+    if (temperatureAge >= 0.0F && humidityAge >= 0.0F) age = max(temperatureAge, humidityAge);
   } else
-
   if (sensorName.equals("humidity")) {
-    if (!isnan(weatherSensor.humidity())) {
-      alpacaJsonFinish(NoException, "");
-    } else {
-      alpacaJsonFinish(NotImplementedException, NotImplementedMessage);
-    }
+    supported = weatherSensor.hasHumidity();
+    age = weatherSensor.age(WM_HUMIDITY);
   } else
-
   if (sensorName.equals("pressure")) {
-    if (!isnan(weatherSensor.pressure())) {
-      alpacaJsonFinish(NoException, "");
-    } else {
-      alpacaJsonFinish(NotImplementedException, NotImplementedMessage);
-    }
+    supported = weatherSensor.hasPressure();
+    age = weatherSensor.age(WM_PRESSURE);
   } else
-
-  if (sensorName.equals("rainrate")) {
-    alpacaJsonFinish(NotImplementedException, NotImplementedMessage);
-  } else
-
-  if (sensorName.equals("skybrightness")) {
-    alpacaJsonFinish(NotImplementedException, NotImplementedMessage);
-  } else
-
   if (sensorName.equals("skyquality")) {
-    if (!isnan(weatherSensor.skyQuality())) {
-      alpacaJsonFinish(NoException, "");
-    } else {
-      alpacaJsonFinish(NotImplementedException, NotImplementedMessage);
-    }
+    supported = weatherSensor.hasSkyQuality();
+    age = weatherSensor.age(WM_SKY_QUALITY);
   } else
-
-  if (sensorName.equals("starfwhm")) {
-    alpacaJsonFinish(NotImplementedException, NotImplementedMessage);
-  } else
-
   if (sensorName.equals("skytemperature")) {
-    if (!isnan(weatherSensor.skyTemperature())) {
-      alpacaJsonFinish(NoException, "");
-    } else {
-      alpacaJsonFinish(NotImplementedException, NotImplementedMessage);
-    }
+    supported = weatherSensor.hasSkyTemperature();
+    age = weatherSensor.age(WM_SKY_TEMPERATURE);
   } else
-
   if (sensorName.equals("temperature")) {
-    if (!isnan(weatherSensor.temperature())) {
-      alpacaJsonFinish(NoException, "");
-    } else {
-      alpacaJsonFinish(NotImplementedException, NotImplementedMessage);
-    }
+    supported = weatherSensor.hasTemperature();
+    age = weatherSensor.age(WM_TEMPERATURE);
   } else
-
-  if (sensorName.equals("winddirection")) {
-    alpacaJsonFinish(NotImplementedException, NotImplementedMessage);
-  } else
-
-  if (sensorName.equals("windgust")) {
-    alpacaJsonFinish(NotImplementedException, NotImplementedMessage);
-  } else
-
   if (sensorName.equals("windspeed")) {
-    if (!isnan(weatherSensor.windspeed())) {
-      alpacaJsonFinish(NoException, "");
-    } else {
-      alpacaJsonFinish(NotImplementedException, NotImplementedMessage);
-    }
+    supported = weatherSensor.hasWindspeed();
+    age = weatherSensor.age(WM_WIND_SPEED);
   } else
-  
-  {
+  if (!sensorName.equals("rainrate") && !sensorName.equals("skybrightness") &&
+      !sensorName.equals("starfwhm") && !sensorName.equals("winddirection") && !sensorName.equals("windgust")) {
     alpacaJsonFinish(InvalidValueException, "SensorName, Invalid value");
+    return;
   }
+
+  if (!supported) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
+  alpacaJsonDoc["Value"] = age;
+  alpacaJsonFinish(NoException, "");
 }
 
 #endif

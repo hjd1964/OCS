@@ -9,6 +9,7 @@
 #include "Alpaca.h"
 #include "../libApp/relay/Relay.h"
 #include "../observatory/lighting/Lighting.h"
+#include "../observatory/power/Power.h"
 
 #define LightORD -1
 #define LightORR -2
@@ -18,129 +19,132 @@
 #define LightWRW -6
 
 extern JsonDocument alpacaJsonDoc;
-int32_t switchConnected = 0;
+AlpacaConnection switchConnection;
 int32_t maxSwitch = 0;
 int32_t switchIdentifier[12];
 char switchDescription[12][40];
 char switchName[12][40];
 
+static bool getSwitchId(int16_t &id) {
+  String value = alpacaArgLowerCase("id");
+  if (value.length() == 0 || value.length() > 6) return false;
+  char text[7];
+  value.toCharArray(text, sizeof(text));
+  return convert.atoi2(text, &id, false) && id >= 0 && id < maxSwitch;
+}
+
+#ifdef LIGHT_PRESENT
+static void lightOff(int32_t id) {
+  LightLocation room = id >= LightORW ? LL_OBSERVING_ROOM : LL_WARM_ROOM;
+  LightMode mode = lighting.get(room);
+  if (((id == LightORD || id == LightWRD) && mode == LM_DIM_RED) ||
+      ((id == LightORR || id == LightWRR) && mode == LM_RED) ||
+      ((id == LightORW || id == LightWRW) && mode == LM_WHITE)) lighting.set(room, LM_OFF);
+}
+#endif
+
 void findMaxSwitch() {
   maxSwitch = 0;
   #if POWER_DEVICE1_RELAY != OFF
     switchIdentifier[maxSwitch] = POWER_DEVICE1_RELAY;
-    strcpy(switchDescription[maxSwitch], "Power Device1 Relay");
-    strcpy(switchName[maxSwitch], POWER_DEVICE1_NAME);
+    sstrcpy(switchDescription[maxSwitch], "Power Device1 Relay");
+    sstrcpy(switchName[maxSwitch], POWER_DEVICE1_NAME);
     maxSwitch++;
   #endif
   #if POWER_DEVICE2_RELAY != OFF
     switchIdentifier[maxSwitch] = POWER_DEVICE2_RELAY;
-    strcpy(switchDescription[maxSwitch], "Power Device2 Relay");
-    strcpy(switchName[maxSwitch], POWER_DEVICE2_NAME);
+    sstrcpy(switchDescription[maxSwitch], "Power Device2 Relay");
+    sstrcpy(switchName[maxSwitch], POWER_DEVICE2_NAME);
     maxSwitch++;
   #endif
   #if POWER_DEVICE3_RELAY != OFF
     switchIdentifier[maxSwitch] = POWER_DEVICE3_RELAY;
-    strcpy(switchDescription[maxSwitch], "Power Device3 Relay");
-    strcpy(switchName[maxSwitch], POWER_DEVICE3_NAME);
+    sstrcpy(switchDescription[maxSwitch], "Power Device3 Relay");
+    sstrcpy(switchName[maxSwitch], POWER_DEVICE3_NAME);
     maxSwitch++;
   #endif
   #if POWER_DEVICE4_RELAY != OFF
     switchIdentifier[maxSwitch] = POWER_DEVICE4_RELAY;
-    strcpy(switchDescription[maxSwitch], "Power Device4 Relay");
-    strcpy(switchName[maxSwitch], POWER_DEVICE4_NAME);
+    sstrcpy(switchDescription[maxSwitch], "Power Device4 Relay");
+    sstrcpy(switchName[maxSwitch], POWER_DEVICE4_NAME);
     maxSwitch++;
   #endif
   #if POWER_DEVICE5_RELAY != OFF
     switchIdentifier[maxSwitch] = POWER_DEVICE5_RELAY;
-    strcpy(switchDescription[maxSwitch], "Power Device5 Relay");
-    strcpy(switchName[maxSwitch], POWER_DEVICE5_NAME);
+    sstrcpy(switchDescription[maxSwitch], "Power Device5 Relay");
+    sstrcpy(switchName[maxSwitch], POWER_DEVICE5_NAME);
     maxSwitch++;
   #endif
   #if POWER_DEVICE6_RELAY != OFF
     switchIdentifier[maxSwitch] = POWER_DEVICE6_RELAY;
-    strcpy(switchDescription[maxSwitch], "Power Device6 Relay");
-    strcpy(switchName[maxSwitch], POWER_DEVICE6_NAME);
+    sstrcpy(switchDescription[maxSwitch], "Power Device6 Relay");
+    sstrcpy(switchName[maxSwitch], POWER_DEVICE6_NAME);
     maxSwitch++;
   #endif
   #if LIGHT_STRIP_DATA_PIN != OFF
     switchIdentifier[maxSwitch] = LightORD;
-    strcpy(switchDescription[maxSwitch], "Lights ORD");
-    strcpy(switchName[maxSwitch], "Observing Room Dark Red Lights");
+    sstrcpy(switchDescription[maxSwitch], "Lights ORD");
+    sstrcpy(switchName[maxSwitch], "Observing Room Dark Red Lights");
     maxSwitch++;
   #endif
   #if LIGHT_ORR_RELAY != OFF || LIGHT_STRIP_DATA_PIN != OFF
     switchIdentifier[maxSwitch] = LightORR;
-    strcpy(switchDescription[maxSwitch], "Lights ORR");
-    strcpy(switchName[maxSwitch], "Observing Room Red Lights");
+    sstrcpy(switchDescription[maxSwitch], "Lights ORR");
+    sstrcpy(switchName[maxSwitch], "Observing Room Red Lights");
     maxSwitch++;
   #endif
   #if LIGHT_ORW_RELAY != OFF || LIGHT_STRIP_DATA_PIN != OFF
     switchIdentifier[maxSwitch] = LightORW;
-    strcpy(switchDescription[maxSwitch], "Lights ORW");
-    strcpy(switchName[maxSwitch], "Observing Room White Lights");
+    sstrcpy(switchDescription[maxSwitch], "Lights ORW");
+    sstrcpy(switchName[maxSwitch], "Observing Room White Lights");
     maxSwitch++;
   #endif
   #if LIGHT_STRIP_DATA_PIN != OFF
     switchIdentifier[maxSwitch] = LightWRD;
-    strcpy(switchDescription[maxSwitch], "Lights WRD");
-    strcpy(switchName[maxSwitch], "Warm Room Dark Red Lights");
+    sstrcpy(switchDescription[maxSwitch], "Lights WRD");
+    sstrcpy(switchName[maxSwitch], "Warm Room Dark Red Lights");
     maxSwitch++;
   #endif
   #if LIGHT_WRR_RELAY != OFF || LIGHT_STRIP_DATA_PIN != OFF
     switchIdentifier[maxSwitch] = LightWRR;
-    strcpy(switchDescription[maxSwitch], "Lights WRR");
-    strcpy(switchName[maxSwitch], "Warm Room Red Lights");
+    sstrcpy(switchDescription[maxSwitch], "Lights WRR");
+    sstrcpy(switchName[maxSwitch], "Warm Room Red Lights");
     maxSwitch++;
   #endif
   #if LIGHT_WRW_RELAY != OFF || LIGHT_STRIP_DATA_PIN != OFF
     switchIdentifier[maxSwitch] = LightWRW;
-    strcpy(switchDescription[maxSwitch], "Lights WRW");
-    strcpy(switchName[maxSwitch], "Warm Room White Lights");
+    sstrcpy(switchDescription[maxSwitch], "Lights WRW");
+    sstrcpy(switchName[maxSwitch], "Warm Room White Lights");
     maxSwitch++;
   #endif
 }
 
 void alpacaSwitchConnected() {
-  int exceptionCode = NoException;
-  String exceptionValue = "";
   findMaxSwitch();
-
-  alpacaJsonStart();
-  String connected = alpacaArgLowerCase("connected");
-  if (!connected.equals(EmptyStr)) {
-    if (connected.equals("true")) switchConnected++; else
-    if (connected.equals("false")) switchConnected--; else {
-      exceptionCode = InvalidValueException;
-      exceptionValue = "Invalid value";
-    }
-    if (switchConnected < 0) switchConnected = 0;
-  } else {
-    alpacaJsonDoc["Value"] = switchConnected > 0;
-  }
-  alpacaJsonFinish(exceptionCode, exceptionValue);
+  switchConnection.handleConnected();
 }
 
 void alpacaSwitchMaxSwitch() {
-  alpacaJsonStart();
-  if (!switchConnected) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
+  if (!alpacaJsonStart()) return;
+  if (!switchConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
   alpacaJsonDoc["Value"] = maxSwitch;
   alpacaJsonFinish(NoException, "");
 }
 
 void alpacaSwitchCanWrite() {
-  alpacaJsonStart();
-  if (!switchConnected) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
-  int id = alpacaArgLowerCase("id").toInt();
-  if (id < 0 || id >= maxSwitch) { alpacaJsonFinish(InvalidValueException, InvalidValueMessage); return; }
+  if (!alpacaJsonStart()) return;
+  if (!switchConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
+  int16_t id;
+  if (!getSwitchId(id)) { alpacaJsonFinish(InvalidValueException, InvalidValueMessage); return; }
   alpacaJsonDoc["Value"] = true;
   alpacaJsonFinish(NoException, "");
 }
 
 void alpacaSwitchGetSwitch() {
-  alpacaJsonStart();
-  if (!switchConnected) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
-  int id = alpacaArgLowerCase("id").toInt();
-  if (id < 0 || id >= maxSwitch) { alpacaJsonFinish(InvalidValueException, InvalidValueMessage); return; }
+  if (!alpacaJsonStart()) return;
+  if (!switchConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
+  int16_t id;
+  if (!getSwitchId(id)) { alpacaJsonFinish(InvalidValueException, InvalidValueMessage); return; }
   #ifdef LIGHT_PRESENT
     if (switchIdentifier[id] == LightORD) alpacaJsonDoc["Value"] = (lighting.get(LL_OBSERVING_ROOM) == LM_DIM_RED) ? true : false; else
     if (switchIdentifier[id] == LightORR) alpacaJsonDoc["Value"] = (lighting.get(LL_OBSERVING_ROOM) == LM_RED) ? true : false; else
@@ -154,28 +158,28 @@ void alpacaSwitchGetSwitch() {
 }
 
 void alpacaSwitchGetSwitchDescription() {
-  alpacaJsonStart();
-  if (!switchConnected) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
-  int id = alpacaArgLowerCase("id").toInt();
-  if (id < 0 || id >= maxSwitch) { alpacaJsonFinish(InvalidValueException, InvalidValueMessage); return; }
+  if (!alpacaJsonStart()) return;
+  if (!switchConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
+  int16_t id;
+  if (!getSwitchId(id)) { alpacaJsonFinish(InvalidValueException, InvalidValueMessage); return; }
   alpacaJsonDoc["Value"] = switchDescription[id];
   alpacaJsonFinish(NoException, "");
 }
 
 void alpacaSwitchGetSwitchName() {
-  alpacaJsonStart();
-  if (!switchConnected) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
-  int id = alpacaArgLowerCase("id").toInt();
-  if (id < 0 || id >= maxSwitch) { alpacaJsonFinish(InvalidValueException, InvalidValueMessage); return; }
+  if (!alpacaJsonStart()) return;
+  if (!switchConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
+  int16_t id;
+  if (!getSwitchId(id)) { alpacaJsonFinish(InvalidValueException, InvalidValueMessage); return; }
   alpacaJsonDoc["Value"] = switchName[id];
   alpacaJsonFinish(NoException, "");
 }
 
 void alpacaSwitchGetSwitchValue() {
-  alpacaJsonStart();
-  if (!switchConnected) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
-  int id = alpacaArgLowerCase("id").toInt();
-  if (id < 0 || id >= maxSwitch) { alpacaJsonFinish(InvalidValueException, InvalidValueMessage); return; }
+  if (!alpacaJsonStart()) return;
+  if (!switchConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
+  int16_t id;
+  if (!getSwitchId(id)) { alpacaJsonFinish(InvalidValueException, InvalidValueMessage); return; }
   #ifdef LIGHT_PRESENT
     if (switchIdentifier[id] == LightORD) alpacaJsonDoc["Value"] = lighting.get(LL_OBSERVING_ROOM) == LM_DIM_RED ? 1.0 : 0.0; else
     if (switchIdentifier[id] == LightORR) alpacaJsonDoc["Value"] = lighting.get(LL_OBSERVING_ROOM) == LM_RED ? 1.0 : 0.0; else
@@ -189,28 +193,28 @@ void alpacaSwitchGetSwitchValue() {
 }
 
 void alpacaSwitchMaxSwitchValue() {
-  alpacaJsonStart();
-  if (!switchConnected) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
-  int id = alpacaArgLowerCase("id").toInt();
-  if (id < 0 || id >= maxSwitch) { alpacaJsonFinish(InvalidValueException, InvalidValueMessage); return; }
+  if (!alpacaJsonStart()) return;
+  if (!switchConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
+  int16_t id;
+  if (!getSwitchId(id)) { alpacaJsonFinish(InvalidValueException, InvalidValueMessage); return; }
   alpacaJsonDoc["Value"] = 1.0;
   alpacaJsonFinish(NoException, "");
 }
 
 void alpacaSwitchMinSwitchValue() {
-  alpacaJsonStart();
-  if (!switchConnected) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
-  int id = alpacaArgLowerCase("id").toInt();
-  if (id < 0 || id >= maxSwitch) { alpacaJsonFinish(InvalidValueException, InvalidValueMessage); return; }
+  if (!alpacaJsonStart()) return;
+  if (!switchConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
+  int16_t id;
+  if (!getSwitchId(id)) { alpacaJsonFinish(InvalidValueException, InvalidValueMessage); return; }
   alpacaJsonDoc["Value"] = 0.0;
   alpacaJsonFinish(NoException, "");
 }
 
 void alpacaSwitchSetSwitch() {
-  alpacaJsonStart();
-  if (!switchConnected) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
-  int id = alpacaArgLowerCase("id").toInt();
-  if (id < 0 || id >= maxSwitch) { alpacaJsonFinish(InvalidValueException, InvalidValueMessage); return; }
+  if (!alpacaJsonStart(HTTP_PUT)) return;
+  if (!switchConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
+  int16_t id;
+  if (!getSwitchId(id)) { alpacaJsonFinish(InvalidValueException, InvalidValueMessage); return; }
   String state = alpacaArgLowerCase("state");
   if (state.equals("true")) {
     #ifdef LIGHT_PRESENT
@@ -225,28 +229,33 @@ void alpacaSwitchSetSwitch() {
   } else
   if (state.equals("false")) {
     #ifdef LIGHT_PRESENT
-      if (switchIdentifier[id] >= LightORW && switchIdentifier[id] <= LightORD) lighting.set(LL_OBSERVING_ROOM, LM_OFF); else
-      if (switchIdentifier[id] >= LightWRW && switchIdentifier[id] <= LightWRD) lighting.set(LL_WARM_ROOM, LM_OFF); else
+      if (switchIdentifier[id] < 0) lightOff(switchIdentifier[id]); else
     #endif
     relay.off(switchIdentifier[id]);
   } else {
     alpacaJsonFinish(InvalidValueException, InvalidValueMessage);
     return;
   }
+  if (switchIdentifier[id] > 0) power.rememberState(switchIdentifier[id], state.equals("true"));
   alpacaJsonFinish(NoException, "");
 }
 
 void alpacaSwitchSetSwitchName() {
-  alpacaJsonStart();
+  if (!alpacaJsonStart(HTTP_PUT)) return;
   alpacaJsonFinish(NotImplementedException, NotImplementedMessage);
 }
 
 void alpacaSwitchSetSwitchValue() {
-  alpacaJsonStart();
-  if (!switchConnected) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
-  int id = alpacaArgLowerCase("id").toInt();
-  if (id < 0 || id >= maxSwitch) { alpacaJsonFinish(InvalidValueException, InvalidValueMessage); return; }
-  int32_t value = round(atof(alpacaArgLowerCase("value").c_str()));
+  if (!alpacaJsonStart(HTTP_PUT)) return;
+  if (!switchConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
+  int16_t id;
+  if (!getSwitchId(id)) { alpacaJsonFinish(InvalidValueException, InvalidValueMessage); return; }
+  String v = alpacaArgLowerCase("value");
+  double requestedValue;
+  if (!convert.atof2(v.c_str(), &requestedValue) || requestedValue < 0.0 || requestedValue > 1.0) {
+    alpacaJsonFinish(InvalidValueException, InvalidValueMessage); return;
+  }
+  int32_t value = round(requestedValue);
   if (value == 1) {
     #ifdef LIGHT_PRESENT
       if (switchIdentifier[id] == LightORD) lighting.set(LL_OBSERVING_ROOM, LM_DIM_RED); else
@@ -260,22 +269,22 @@ void alpacaSwitchSetSwitchValue() {
   } else
   if (value == 0) {
     #ifdef LIGHT_PRESENT
-      if (switchIdentifier[id] >= LightORW && switchIdentifier[id] <= LightORD) lighting.set(LL_OBSERVING_ROOM, LM_OFF); else
-      if (switchIdentifier[id] >= LightWRW && switchIdentifier[id] <= LightWRD) lighting.set(LL_WARM_ROOM, LM_OFF); else
+      if (switchIdentifier[id] < 0) lightOff(switchIdentifier[id]); else
     #endif
     relay.off(switchIdentifier[id]);
   } else {
     alpacaJsonFinish(InvalidValueException, InvalidValueMessage);
     return;
   }
+  if (switchIdentifier[id] > 0) power.rememberState(switchIdentifier[id], value == 1);
   alpacaJsonFinish(NoException, "");
 }
 
 void alpacaSwitchSwitchStep() {
-  alpacaJsonStart();
-  if (!switchConnected) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
-  int id = alpacaArgLowerCase("id").toInt();
-  if (id < 0 || id >= maxSwitch) { alpacaJsonFinish(InvalidValueException, InvalidValueMessage); return; }
+  if (!alpacaJsonStart()) return;
+  if (!switchConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
+  int16_t id;
+  if (!getSwitchId(id)) { alpacaJsonFinish(InvalidValueException, InvalidValueMessage); return; }
   alpacaJsonDoc["Value"] = 1.0;
   alpacaJsonFinish(NoException, "");
 }

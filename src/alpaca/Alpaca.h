@@ -17,7 +17,6 @@ extern uint32_t alpacaServerTransactionID;
 
 // unique identifiers for this OCS
 #define ALPACA_DRIVER_VERSION         "1.0"
-#define ALPACA_INTERFACE_VERSION      1
 #define ALPACA_PORT                   10000
 #define ALPACA_DEVICE_NUMBER          "0"
 
@@ -25,16 +24,28 @@ extern uint32_t alpacaServerTransactionID;
 #define NoException                   0x000
 #define InvalidOperationException     0x40B
 #define InvalidValueException         0x401
-#define NotConnectedException         0x400
+#define NotConnectedException         0x407
 #define NotImplementedException       0x400
 #define ParkedException               0x408
 #define SlavedException               0x409
 #define ValueNotSetException          0x402
+#define DriverException               0x500
 
 const char InvalidOperationMessage[] = "Invalid Operation";
 const char InvalidValueMessage[] = "Invalid Value";
 const char NotConnectedMessage[] = "Not connected";
 const char NotImplementedMessage[] = "Not implemented";
+
+class AlpacaConnection {
+  public:
+    bool isConnected() const { return count != 0; }
+    void handleConnected();
+
+  private:
+    static constexpr uint8_t capacity = 8;
+    uint32_t clients[capacity] = {};
+    uint8_t count = 0;
+};
 
 // setup
 extern void alpacaSetup();
@@ -52,13 +63,13 @@ extern void alpacaManagementConfiguredDevices();
 
 // looks up lower case get argument from webserver and returns lower case value string 
 extern String alpacaArgLowerCase(String id);
-extern void alpacaJsonStart();
+extern bool alpacaJsonStart(int method = HTTP_GET, int alternate = -1);
 extern void alpacaJsonFinish(int errorNumber, String errorMessage);
 extern void alpacaMethodNotImplemented();
 extern void alpacaDescription();
 extern void alpacaDriverInfo();
 extern void alpacaDriverVersion();
-extern void alpacaInterfaceVersion();
+extern void alpacaInterfaceVersion(int version);
 extern void alpacaName();
 
 // common defaults

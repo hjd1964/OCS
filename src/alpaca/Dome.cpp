@@ -12,7 +12,7 @@
 #include "../observatory/dome/Dome.h"
 
 extern JsonDocument alpacaJsonDoc;
-int32_t domeConnected = 0;
+AlpacaConnection domeConnection;
 
 #define SHUTTER_STATUS_OPEN 0
 #define SHUTTER_STATUS_CLOSED 1
@@ -21,28 +21,14 @@ int32_t domeConnected = 0;
 #define SHUTTER_STATUS_ERROR 4
 
 void alpacaDomeConnected() {
-  int exceptionCode = NoException;
-  String exceptionValue = "";
-
-  alpacaJsonStart();
-  String connected = alpacaArgLowerCase("connected");
-  if (!connected.equals(EmptyStr)) {
-    if (connected.equals("true")) domeConnected++; else
-    if (connected.equals("false")) domeConnected--; else {
-      exceptionCode = InvalidValueException;
-      exceptionValue = "Invalid value";
-    }
-    if (domeConnected < 0) domeConnected = 0;
-  } else {
-    alpacaJsonDoc["Value"] = domeConnected > 0;
-  }
-  alpacaJsonFinish(exceptionCode, exceptionValue);
+  domeConnection.handleConnected();
 }
 
 void alpacaDomeAltitude() {
-  alpacaJsonStart();
+  if (!alpacaJsonStart()) return;
   #if defined(DOME_PRESENT) && AXIS2_DRIVER_MODEL != OFF
-    if (domeConnected == 0) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return;  }
+    if (!domeConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return;  }
+    if (!dome.ready) { alpacaJsonFinish(InvalidOperationException, InvalidOperationMessage); return; }
     alpacaJsonDoc["Value"] = dome.getAltitude();
     alpacaJsonFinish(NoException, "");
   #else
@@ -51,15 +37,12 @@ void alpacaDomeAltitude() {
 }
 
 void alpacaDomeAtHome() {
-  alpacaJsonStart();
+  if (!alpacaJsonStart()) return;
   #ifdef DOME_PRESENT
-    if (domeConnected == 0) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return;  }
+    if (!domeConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return;  }
+    if (!dome.ready) { alpacaJsonFinish(InvalidOperationException, InvalidOperationMessage); return; }
 
-    #if AXIS2_DRIVER_MODEL != OFF
-      alpacaJsonDoc["Value"] = (dome.getAzimuth() == 0.0F && dome.getAltitude() == 0.0F);
-    #else
-      alpacaJsonDoc["Value"] = (dome.getAzimuth() == 0.0F);
-    #endif
+    alpacaJsonDoc["Value"] = dome.isHome();
 
     alpacaJsonFinish(NoException, "");
   #else
@@ -68,9 +51,10 @@ void alpacaDomeAtHome() {
 }
 
 void alpacaDomeAtPark() {
-  alpacaJsonStart();
+  if (!alpacaJsonStart()) return;
   #ifdef DOME_PRESENT
-    if (domeConnected == 0) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return;  }
+    if (!domeConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return;  }
+    if (!dome.ready) { alpacaJsonFinish(InvalidOperationException, InvalidOperationMessage); return; }
     alpacaJsonDoc["Value"] = dome.isParked();
     alpacaJsonFinish(NoException, "");
   #else
@@ -79,9 +63,10 @@ void alpacaDomeAtPark() {
 }
 
 void alpacaDomeAzimuth() {
-  alpacaJsonStart();
+  if (!alpacaJsonStart()) return;
   #ifdef DOME_PRESENT
-    if (domeConnected == 0) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return;  }
+    if (!domeConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return;  }
+    if (!dome.ready) { alpacaJsonFinish(InvalidOperationException, InvalidOperationMessage); return; }
     alpacaJsonDoc["Value"] = dome.getAzimuth();
     alpacaJsonFinish(NoException, "");
   #else
@@ -90,7 +75,7 @@ void alpacaDomeAzimuth() {
 }
 
 void alpacaDomeCanFindHome() {
-  alpacaJsonStart();
+  if (!alpacaJsonStart()) return;
   #ifdef DOME_PRESENT
     alpacaJsonDoc["Value"] = true;
   #else
@@ -100,7 +85,7 @@ void alpacaDomeCanFindHome() {
 }
 
 void alpacaDomeCanPark() {
-  alpacaJsonStart();
+  if (!alpacaJsonStart()) return;
   #ifdef DOME_PRESENT
     alpacaJsonDoc["Value"] = true;
   #else
@@ -110,7 +95,7 @@ void alpacaDomeCanPark() {
 }
 
 void alpacaDomeCanSetAltitude() {
-  alpacaJsonStart();
+  if (!alpacaJsonStart()) return;
   #if defined(DOME_PRESENT) && AXIS2_DRIVER_MODEL != OFF
     alpacaJsonDoc["Value"] = true;
   #else
@@ -120,7 +105,7 @@ void alpacaDomeCanSetAltitude() {
 }
 
 void alpacaDomeCanSetAzimuth() {
-  alpacaJsonStart();
+  if (!alpacaJsonStart()) return;
   #ifdef DOME_PRESENT
     alpacaJsonDoc["Value"] = true;
   #else
@@ -130,7 +115,7 @@ void alpacaDomeCanSetAzimuth() {
 }
 
 void alpacaDomeCanSetPark() {
-  alpacaJsonStart();
+  if (!alpacaJsonStart()) return;
   #ifdef DOME_PRESENT
     alpacaJsonDoc["Value"] = true;
   #else
@@ -140,7 +125,7 @@ void alpacaDomeCanSetPark() {
 }
 
 void alpacaDomeCanSetShutter() {
-  alpacaJsonStart();
+  if (!alpacaJsonStart()) return;
   #ifdef ROOF_PRESENT
     alpacaJsonDoc["Value"] = true;
   #else
@@ -150,13 +135,13 @@ void alpacaDomeCanSetShutter() {
 }
 
 void alpacaDomeCanSlave() {
-  alpacaJsonStart();
+  if (!alpacaJsonStart()) return;
   alpacaJsonDoc["Value"] = false;
   alpacaJsonFinish(NoException, "");
 }
 
 void alpacaDomeCanSyncAzimuth() {
-  alpacaJsonStart();
+  if (!alpacaJsonStart()) return;
   #ifdef DOME_PRESENT
     alpacaJsonDoc["Value"] = true;
   #else
@@ -166,9 +151,9 @@ void alpacaDomeCanSyncAzimuth() {
 }
 
 void alpacaDomeShutterStatus() {
-  alpacaJsonStart();
+  if (!alpacaJsonStart()) return;
   #ifdef ROOF_PRESENT
-    if (domeConnected == 0) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return;  }
+    if (!domeConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return;  }
     int status = SHUTTER_STATUS_ERROR;
     if (roof.isOpening()) status = SHUTTER_STATUS_OPENING; else
     if (roof.isClosing()) status = SHUTTER_STATUS_CLOSING; else
@@ -182,9 +167,8 @@ void alpacaDomeShutterStatus() {
 }
 
 void alpacaDomeSlaved() {
-  alpacaJsonStart();
-  String slaved = alpacaArgLowerCase("slaved");
-  if (slaved.equals(EmptyStr)) {
+  if (!alpacaJsonStart(HTTP_GET, HTTP_PUT)) return;
+  if (apc.method() == HTTP_GET) {
     alpacaJsonDoc["Value"] = false;
     alpacaJsonFinish(NoException, "");
   } else {
@@ -193,8 +177,8 @@ void alpacaDomeSlaved() {
 }
 
 void alpacaDomeSlewing() {
-  alpacaJsonStart();
-  if (domeConnected == 0) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return;  }
+  if (!alpacaJsonStart()) return;
+  if (!domeConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return;  }
   bool domeSlewing = false;
   bool roofMoving = false;
   #ifdef DOME_PRESENT
@@ -208,8 +192,8 @@ void alpacaDomeSlewing() {
 }
 
 void alpacaDomeAbortSlew() {
-  alpacaJsonStart();
-  if (domeConnected == 0) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return;  }
+  if (!alpacaJsonStart(HTTP_PUT)) return;
+  if (!domeConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return;  }
   #ifdef DOME_PRESENT
     dome.stop();
   #endif
@@ -220,9 +204,12 @@ void alpacaDomeAbortSlew() {
 }
 
 void alpacaDomeCloseShutter() {
-  alpacaJsonStart();
-  if (domeConnected == 0) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return;  }
+  if (!alpacaJsonStart(HTTP_PUT)) return;
+  if (!domeConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return;  }
   #ifdef ROOF_PRESENT
+    if (roof.isClosing() || (!roof.isMoving() && roof.isClosed())) {
+      alpacaJsonFinish(NoException, ""); return;
+    }
     if (!roof.close()) {
       alpacaJsonFinish(InvalidOperationException, InvalidOperationMessage); return;
     }
@@ -233,8 +220,8 @@ void alpacaDomeCloseShutter() {
 }
 
 void alpacaDomeFindHome() {
-  alpacaJsonStart();
-  if (domeConnected == 0) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return;  }
+  if (!alpacaJsonStart(HTTP_PUT)) return;
+  if (!domeConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return;  }
   #ifdef DOME_PRESENT
     if (dome.isParked()) dome.unpark();
     if (dome.findHome() != CE_NONE) {
@@ -247,9 +234,12 @@ void alpacaDomeFindHome() {
 }
 
 void alpacaDomeOpenShutter() {
-  alpacaJsonStart();
-  if (domeConnected == 0) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return;  }
+  if (!alpacaJsonStart(HTTP_PUT)) return;
+  if (!domeConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return;  }
   #ifdef ROOF_PRESENT
+    if (roof.isOpening() || (!roof.isMoving() && roof.isOpen())) {
+      alpacaJsonFinish(NoException, ""); return;
+    }
     if (!roof.open()) {
       alpacaJsonFinish(InvalidOperationException, InvalidOperationMessage); return;
     }
@@ -260,8 +250,8 @@ void alpacaDomeOpenShutter() {
 }
 
 void alpacaDomePark() {
-  alpacaJsonStart();
-  if (domeConnected == 0) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return;  }
+  if (!alpacaJsonStart(HTTP_PUT)) return;
+  if (!domeConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return;  }
   #ifdef DOME_PRESENT
     if (dome.park() != CE_NONE) {
       alpacaJsonFinish(InvalidOperationException, InvalidOperationMessage); return;
@@ -273,8 +263,8 @@ void alpacaDomePark() {
 }
 
 void alpacaDomeSetPark() {
-  alpacaJsonStart();
-  if (domeConnected == 0) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return;  }
+  if (!alpacaJsonStart(HTTP_PUT)) return;
+  if (!domeConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return;  }
   #ifdef DOME_PRESENT
     if (dome.setpark() != CE_NONE) {
       alpacaJsonFinish(InvalidOperationException, InvalidOperationMessage); return;
@@ -286,12 +276,13 @@ void alpacaDomeSetPark() {
 }
 
 void alpacaDomeSlewToAltitude() {
-  alpacaJsonStart();
+  if (!alpacaJsonStart(HTTP_PUT)) return;
   #if defined(DOME_PRESENT) && AXIS2_DRIVER_MODEL != OFF
+    if (!domeConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
     String v = alpacaArgLowerCase("altitude");
     if (!v.equals(EmptyStr)) {
-      float altitude = atof(v.c_str());
-      if (altitude < 0.0F || altitude > 90.0F) {
+      double altitude;
+      if (!convert.atof2(v.c_str(), &altitude) || altitude < 0.0 || altitude > 90.0) {
         alpacaJsonFinish(InvalidValueException, InvalidValueMessage); return; 
       }
       if (dome.isParked()) dome.unpark();
@@ -309,12 +300,13 @@ void alpacaDomeSlewToAltitude() {
 }
 
 void alpacaDomeSlewToAzimuth() {
-  alpacaJsonStart();
+  if (!alpacaJsonStart(HTTP_PUT)) return;
   #ifdef DOME_PRESENT
+    if (!domeConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
     String v = alpacaArgLowerCase("azimuth");
     if (!v.equals(EmptyStr)) {
-      float azimuth = atof(v.c_str());
-      if (azimuth < 0.0F || azimuth >= 360.0F) {
+      double azimuth;
+      if (!convert.atof2(v.c_str(), &azimuth) || azimuth < 0.0 || azimuth >= 360.0) {
         alpacaJsonFinish(InvalidValueException, InvalidValueMessage); return; 
       }
       if (dome.isParked()) dome.unpark();
@@ -332,12 +324,13 @@ void alpacaDomeSlewToAzimuth() {
 }
 
 void alpacaDomeSyncToAzimuth() {
-  alpacaJsonStart();
+  if (!alpacaJsonStart(HTTP_PUT)) return;
   #ifdef DOME_PRESENT
+    if (!domeConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
     String v = alpacaArgLowerCase("azimuth");
     if (!v.equals(EmptyStr)) {
-      float azimuth = atof(v.c_str());
-      if (azimuth < 0.0F || azimuth >= 360.0F) {
+      double azimuth;
+      if (!convert.atof2(v.c_str(), &azimuth) || azimuth < 0.0 || azimuth >= 360.0) {
         alpacaJsonFinish(InvalidValueException, InvalidValueMessage); return; 
       }
       if (dome.isParked()) dome.unpark();

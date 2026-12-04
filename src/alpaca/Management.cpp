@@ -12,14 +12,14 @@
 extern JsonDocument alpacaJsonDoc;
 
 void alpacaManagementApiVersions() {
-  alpacaJsonStart();
+  if (!alpacaJsonStart()) return;
   JsonArray versions = alpacaJsonDoc["Value"].to<JsonArray>();
   versions.add(1);
   alpacaJsonFinish(NoException, "");
 }
 
 void alpacaManagementDescription() {
-  alpacaJsonStart();
+  if (!alpacaJsonStart()) return;
   JsonObject values = alpacaJsonDoc["Value"].to<JsonObject>();
   values["ServerName"] = "OCS Observatory Control System";
   values["Manufacturer"] = "OnCue";
@@ -29,22 +29,24 @@ void alpacaManagementDescription() {
 }
 
 void alpacaManagementConfiguredDevices() {
-  alpacaJsonStart();
+  if (!alpacaJsonStart()) return;
   JsonArray devices = alpacaJsonDoc["Value"].to<JsonArray>();
   JsonDocument device;
-  #if defined(WEATHER_PRESENT)
+  #if defined(WEATHER_PRESENT) || STAT_MAINS_SENSE != OFF
     device.clear();
     device["DeviceName"] = "OCS Safety Monitor";
     device["DeviceType"] = "SafetyMonitor";
     device["DeviceNumber"] = 0;
-    device["UniqueID"] = "4ba587e4-3530-45d6-b057-fb2e639b0be9";
+    device["UniqueID"] = ALPACA_ID_SAFETY;
     devices.add(device);
+  #endif
 
+  #if defined(WEATHER_PRESENT)
     device.clear();
     device["DeviceName"] = "OCS Observing Conditions";
     device["DeviceType"] = "ObservingConditions";
     device["DeviceNumber"] = 0;
-    device["UniqueID"] = "42865d9a-8ea6-4fa7-b371-a90f44481998";
+    device["UniqueID"] = ALPACA_ID_WEATHER;
     devices.add(device);
   #endif
 
@@ -53,7 +55,7 @@ void alpacaManagementConfiguredDevices() {
     device["DeviceName"] = "OCS Switch";
     device["DeviceType"] = "Switch";
     device["DeviceNumber"] = 0;
-    device["UniqueID"] = "688e6fe6-b754-4791-a462-63c5ab3b747d";
+    device["UniqueID"] = ALPACA_ID_SWITCH;
     devices.add(device);
   #endif
 
@@ -62,7 +64,7 @@ void alpacaManagementConfiguredDevices() {
     device["DeviceName"] = "OCS Dome";
     device["DeviceType"] = "Dome";
     device["DeviceNumber"] = 0;
-    device["UniqueID"] = "ddcf4d81-9095-4a9e-9e88-15e049473124";
+    device["UniqueID"] = ALPACA_ID_DOME;
     devices.add(device);
   #endif
 
