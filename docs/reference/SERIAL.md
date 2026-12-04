@@ -1,0 +1,42 @@
+# Advanced Serial Port Mapping
+
+Use [Serial connection setup](../SERIAL_NOTES.md) for wiring, baud rates, and
+connecting a computer, mount, GPS, or encoder bridge. This page covers board
+mappings and custom transports.
+
+## Board mappings and extra USB ports
+
+| Board / role | Port object and constraints |
+| --- | --- |
+| OCS3/OCS4 command B | `Serial1`, when command B is enabled. |
+| OCS3/OCS4 command C, Teensy 4.1 | `Serial3`, on RX/TX pins 7/8. |
+| OCS3/OCS4 command C, Teensy 3.5/3.6 | `Serial2`, on RX/TX pins 7/8. |
+| OCS3/OCS4 command D | `SerialUSB1`, when the Teensy USB type exposes it. |
+
+The USB type controls which virtual serial objects exist. OCS wraps command
+ports A-D; defining another port in a pinmap does not by itself add a command
+server. USB virtual serial does not allocate a GPIO UART.
+
+## Created hardware serial objects
+
+Some shared-library paths recognize `HardSerial` and create a `HardwareSerial`
+object using configured RX/TX pins. Constructor support, available UARTs, and
+routing depend on the Arduino core; this is not a portable substitute for a
+named hardware UART on every board.
+
+ESP32 custom GPS routing uses an available named hardware port and both
+`SERIAL_GPS_RX` and `SERIAL_GPS_TX`; the practical steps are in
+[GPS setup](../SERIAL_NOTES.md#connect-a-gps-receiver).
+
+## Software serial and feedback latency
+
+GPS also recognizes `SoftSerial`. Support and blocking behavior vary by core
+and library. Test acquisition while normal OCS workloads run before relying
+on a software-serial configuration.
+
+For encoder feedback, include transaction time, read cadence, and library
+blocking in the control-loop budget. UART baud alone does not establish a
+usable encoder sample rate. See [Encoder throughput](SERVO_CONTROL.md#budget-encoder-throughput-and-pwm-resolution)
+and [sampled velocity estimation](SERVO_ESTIMATOR.md#identify-where-the-timing-comes-from).
+
+[Advanced topics](README.md) | [Setup guides](../README.md)
