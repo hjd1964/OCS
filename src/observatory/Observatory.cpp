@@ -129,7 +129,7 @@ void Observatory::init(const char *fwName, int fwMajor, int fwMinor, const char 
     roof.init();
   #endif
 
-  #ifdef WEATHER_PRESENT
+  #if defined(WEATHER_PRESENT) || STAT_MAINS_SENSE != OFF || defined(ROOF_PRESENT)
     safety.init();
   #endif
 
