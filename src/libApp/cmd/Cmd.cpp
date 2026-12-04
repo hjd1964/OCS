@@ -68,11 +68,11 @@ int MountCmd::commandBool(const char* cmd, long timeOutMs) {
 
   if ((long)(timeout - millis()) <= 0) { DF("WRN: cmd "); D(cmd); DLF(" timed out"); }
 
-  return (response[0] != 0);
+  return response[0] == '1';
 }
 
 int MountCmd::commandString(const char* cmd, char* response, long timeOutMs) {
-  strcpy(response, "");
+  response[0] = 0;
 
   // clear the queues and send the command
   #ifdef SERIAL_IP
@@ -120,7 +120,7 @@ int MountCmd::commandString(const char* cmd, char* response, long timeOutMs) {
   }
   if ((long)(timeout - millis()) <= 0) { DF("WRN: cmd \""); D(cmd); DLF("\" timed out"); }
 
-  return response[strlen(response) - 1] == '#';
+  return response[0] != 0 && response[strlen(response) - 1] == '#';
 }
 
 MountCmd mount;
