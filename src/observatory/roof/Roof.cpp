@@ -139,9 +139,12 @@ bool Roof::close() {
     return false;
   }
 
+  // The park monitor owns status checks while a close is pending.
+  if (waitingForPark) return true;
+
   #if ROOF_MOUNT_PARK_BEFORE_CLOSE == ON
     // If mount must be parked for roof to close, issue a park signal and start park timer
-    if (!safetyOverride && !safeToMove() && !waitingForPark) {
+    if (!safetyOverride && !safeToMove()) {
       VF("MSG: Start park monitor task (rate 1000ms priority 7)... ");
       parkCheckTask = tasks.add(1000, 0, true, 7, parkCheckWrapper, "pkPoll");
       if (!parkCheckTask) {
@@ -150,21 +153,18 @@ bool Roof::close() {
         return false;
       }
       VLF("success");
-      waitingForPark = 1;
+      waitingForPark = true;
+      parkWaitStart = millis();
+      lastError = RERR_NONE;
       if (!parkMount()) {
-        stopWaitingForPark();
-        lastError = RERR_CLOSE_EXCEPT_MOUNT_NOT_PARKED;
-        return false;
+        // Another client may already be parking the mount. Only the interlock
+        // and mount status can authorize closing, regardless of this reply.
+        VLF("WRN: Mount park request unsuccessful, waiting for park confirmation");
       }
       return true;
     }
   #endif
   
-  // Park request has been issued, waiting for interlock to clear or timeout error
-  if (waitingForPark) {
-    return true;
-  }
-
   // Handle case of Garage door opener where we're not sure which way it'll move
   if (!safetyOverride && ROOF_SINGLE_OPEN_CLOSE_RELAY == ON && !sense.isOn(ROOF_LIMIT_OPENED_SENSE) && !sense.isOn(ROOF_LIMIT_CLOSED_SENSE)) {
     VLF("MSG: Roof/shutter close, aborted motion direction unknown");
@@ -620,20 +620,20 @@ void Roof::continueClosing() {
     #if ROOF_MOUNT_PARK_RELAY != OFF
       relay.off(ROOF_MOUNT_PARK_RELAY);
     #endif
-    waitingForPark = 0;
+    waitingForPark = false;
   }
 
   // called repeatedly to check if the mount is parked to trigger roof close
   void Roof::parkCheckPoll() {
+    if (!waitingForPark) return;
+    if ((unsigned long)(millis() - parkWaitStart) >= ROOF_MOUNT_PARK_TIMEOUT*1000UL) {
+      lastError = RERR_CLOSE_EXCEPT_MOUNT_NOT_PARKED;
+      stopWaitingForPark();
+      return;
+    }
     if (safeToMove()) {
       stopWaitingForPark();
       close();
-    } else
-    if (waitingForPark >= ROOF_MOUNT_PARK_TIMEOUT) {
-      lastError = RERR_CLOSE_EXCEPT_MOUNT_NOT_PARKED;
-      stopWaitingForPark();
-    } else {
-      waitingForPark++;
     }
   }
 
@@ -658,10 +658,18 @@ bool Roof::safeToMove() {
 
   bool roofCheck = true;
   #if SERIAL_ONSTEP != OFF
+    // Fail closed during a communication outage without blocking every poll.
+    // Never cache permission to move: successful checks always need a fresh reply.
+    if (mountStatusFailed && (unsigned long)(millis() - mountStatusFailTime) < 5000UL) return false;
     char result[80];
     if (mount.commandString(":GU#", result)) {
+      mountStatusFailed = false;
       roofCheck = (strlen(result) > 0 && result[strlen(result) - 1] == '#' && strchr(result, 'P'));
-    } else roofCheck = false;
+    } else {
+      mountStatusFailed = true;
+      mountStatusFailTime = millis();
+      roofCheck = false;
+    }
   #endif
 
   return roofCheck;

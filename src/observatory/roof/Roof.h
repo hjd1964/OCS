@@ -157,9 +157,14 @@ class Roof {
     long lastSecondsOfTravel, timeLeftToOpenAtStart, timeLeftToCloseAtStart;
     long travel = 0;
     unsigned long openStartTime, closeStartTime;
-    int waitingForPark = 0; // counter for waiting period
+    bool waitingForPark = false;
     #if ROOF_MOUNT_PARK_BEFORE_CLOSE == ON
       uint8_t parkCheckTask = 0;
+      unsigned long parkWaitStart = 0;
+    #endif
+    #if SERIAL_ONSTEP != OFF
+      bool mountStatusFailed = false;
+      unsigned long mountStatusFailTime = 0;
     #endif
 };
 

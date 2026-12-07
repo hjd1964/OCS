@@ -65,6 +65,12 @@ or `ROOF_MOUNT_PARK_RELAY`, and set `ROOF_MOUNT_PARK_TIMEOUT`. OCS also needs
 confirmation through the configured interlock or mount connection. Selecting
 the option alone does not establish that the mount is parked.
 
+A close request stays pending until confirmation or `ROOF_MOUNT_PARK_TIMEOUT`,
+even if the mount refuses the park command or does not reply. OCS logs a warning
+and continues checking; it only moves the roof once the configured interlock and
+mount status permit it. Stop cancels the pending close. Failed mount status
+queries pause further status queries for five seconds before trying again.
+
 ## Test manual movement
 
 1. Upload the configuration and confirm the roof's displayed end-position
