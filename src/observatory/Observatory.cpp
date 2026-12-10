@@ -63,7 +63,8 @@ void observatoryWrapper() { observatory.poll(); }
       JulianDate jd;
       // Getting the final fix also releases the receiver's serial port.
       if (tls->get(jd)) {
-        if (startupTime == 0) startupTime = now();
+        // Include the acquisition wait in uptime once GPS establishes the clock.
+        if (startupTime == 0) startupTime = now() - (time_t)(millis()/1000UL);
         initError.tls = false;
         VLF("MSG: Observatory, GPS time synchronized");
         gpsActive = false;
@@ -74,7 +75,7 @@ void observatoryWrapper() { observatory.poll(); }
     #if GPS_TIMEOUT_MINUTES > 0
       if ((long)(millis() - updateTimeoutTime) > 0) {
         DLF("WRN: Observatory, GPS acquisition timed out");
-        tasks.setDurationComplete(tasks.getHandleByName("gpsPoll"));
+        tls->stop();
         initError.tls = true;
         gpsActive = false;
         updateTimeoutTime = millis() + 24UL*60UL*60UL*1000UL;
@@ -416,7 +417,7 @@ void Observatory::init(const char *fwName, int fwMajor, int fwMinor, const char 
       VF("MSG: Observatory, start GPS check task (rate 5s priority 7)... ");
       if (tasks.add(5000, 0, true, 7, gpsCheckWrapper, "gpsChk")) { VLF("success"); } else {
         VLF("FAILED!");
-        tasks.setDurationComplete(tasks.getHandleByName("gpsPoll"));
+        tls->stop();
         initError.tls = true;
         gpsActive = false;
       }
