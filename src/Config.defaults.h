@@ -58,8 +58,8 @@
 
 // I2C settings
 #ifndef HAL_WIRE_CLOCK
-#define HAL_WIRE_CLOCK                 20000                      // sensors are typically positioned at a distance so
-#endif                                                            // slower than default 100000 is better
+#define HAL_WIRE_CLOCK                 20000                      // slower clock for distant sensors; some platforms
+#endif                                                            // may not support this slower rate
 
 // network settings
 #ifndef ASCOM_ALPACA_SERVER

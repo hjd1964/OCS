@@ -9,13 +9,17 @@ mappings and custom transports.
 | Board / role | Port object and constraints |
 | --- | --- |
 | OCS3/OCS4 command B | `Serial1`, when command B is enabled. |
-| OCS3/OCS4 command C, Teensy 4.1 | `Serial3`, on RX/TX pins 7/8. |
-| OCS3/OCS4 command C, Teensy 3.5/3.6 | `Serial2`, on RX/TX pins 7/8. |
+| OCS3/OCS4 command C, Teensy 4.1 | `Serial2`, on RX/TX pins 7/8. |
+| OCS3/OCS4 command C, Teensy 3.5/3.6 | `Serial3`, on RX/TX pins 7/8. |
 | OCS3/OCS4 command D | `SerialUSB1`, when the Teensy USB type exposes it. |
 
 The USB type controls which virtual serial objects exist. OCS wraps command
 ports A-D; defining another port in a pinmap does not by itself add a command
 server. USB virtual serial does not allocate a GPIO UART.
+
+For a GPS receiver on the OCS3/OCS4 pins 7/8 terminal, use `SERIAL_GPS Serial2`
+on Teensy 4.1 or `SERIAL_GPS Serial3` on Teensy 3.5/3.6. Keep command C
+disabled (`SERIAL_C_BAUD_DEFAULT OFF`) when GPS uses that terminal.
 
 ## Created hardware serial objects
 
