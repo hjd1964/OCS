@@ -99,4 +99,3 @@ static inline pio_sm_config onstep_step_count_program_get_default_config(uint of
     return c;
 }
 #endif
-
