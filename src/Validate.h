@@ -142,8 +142,8 @@
   #error "Configuration (Config.h): WEATHER, OCS website weather charts option, must OFF or ON."
 #endif
 
-#if WEATHER_SENSOR_TIMEOUT < 1 || WEATHER_SENSOR_TIMEOUT > 3600
-  #error "Configuration (Config.h): WEATHER_SENSOR_TIMEOUT must be between 1 and 3600 (seconds.)"
+#if WEATHER_SENSOR_TIMEOUT < 0 || WEATHER_SENSOR_TIMEOUT > 3600
+  #error "Configuration (Config.h): WEATHER_SENSOR_TIMEOUT must be between 0 and 3600 (seconds; 0 disables expiry.)"
 #endif
 
 #if WEATHER_TEMPERATURE != OFF && WEATHER_TEMPERATURE != ON
@@ -288,8 +288,8 @@
 #endif
 
 // Thermostat
-#if THERMOSTAT_SENSOR_TIMEOUT < 1 || THERMOSTAT_SENSOR_TIMEOUT > 3600
-  #error "Configuration (Config.h): THERMOSTAT_SENSOR_TIMEOUT must be between 1 and 3600 (seconds.)"
+#if THERMOSTAT_SENSOR_TIMEOUT < 0 || THERMOSTAT_SENSOR_TIMEOUT > 3600
+  #error "Configuration (Config.h): THERMOSTAT_SENSOR_TIMEOUT must be between 0 and 3600 (seconds; 0 disables expiry.)"
 #endif
 
 #if THERMOSTAT != OFF && THERMOSTAT != ON
