@@ -12,7 +12,9 @@
 #include "../lib/ethernet/webServer/WebServer.h"
 #include "../lib/wifi/webServer/WebServer.h"
 
-#include "../libApp/weatherSensor/WeatherSensor.h"
+#include "../lib/environment/Environment.h"
+using onstep::environment::environment;
+
 #include "../libApp/relay/Relay.h"
 
 #include "power/Power.h"
@@ -209,6 +211,8 @@ void Observatory::init(const char *fwName, int fwMajor, int fwMinor, const char 
   #if defined(WEATHER_PRESENT) || defined(ROOF_PRESENT) || STAT_MAINS_SENSE != OFF
     safety.init();
   #endif
+
+  environment.init();
 
   #ifdef THERMOSTAT_PRESENT
     thermostat.init();

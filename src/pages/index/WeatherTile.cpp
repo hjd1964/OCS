@@ -2,7 +2,10 @@
 #include "WeatherTile.h"
 
 #if WEATHER == ON
-  #include "../../libApp/weatherSensor/WeatherSensor.h"
+  #include "../../lib/environment/Environment.h"
+using onstep::environment::Slot;
+using onstep::environment::environment;
+
   #include "../../observatory/weather/Weather.h"
   #include "../../observatory/safety/Safety.h"
 
@@ -137,7 +140,7 @@
 
   #if WEATHER_TEMPERATURE == ON
     void getWeatherTemperatureStr(char *temp) {
-      float f = weatherSensor.temperature();
+      float f = environment.getTemperature();
       if (isnan(f)) {
         strcpy_P(temp, htmlStringInvalid);
       } else {
@@ -152,7 +155,7 @@
 
   #if WEATHER_PRESSURE == ON
     void getWeatherPressureStr(char *temp) {
-      float f = weatherSensor.pressureSeaLevel();
+      float f = environment.getPressureSeaLevel(WEATHER_ALTITUDE, Slot::Outdoor);
       if (isnan(f)) {
         strcpy_P(temp, htmlStringInvalid);
       } else {
@@ -167,7 +170,7 @@
 
   #if WEATHER_HUMIDITY == ON
     void getWeatherHumidityStr(char *temp) {
-      float f = weatherSensor.humidity();
+      float f = environment.getHumidity();
       if (isnan(f)) {
         strcpy_P(temp, htmlStringInvalid);
       } else {
@@ -178,7 +181,7 @@
 
   #if WEATHER_WIND_SPD == ON
     void getWeatherWindSpeedStr(char *temp) {
-      float f = weatherSensor.windspeed();
+      float f = environment.getWindSpeed();
       if (isnan(f)) {
         strcpy_P(temp, htmlStringInvalid);
       } else {
@@ -205,7 +208,7 @@
   #if WEATHER_RAIN == ON
     void getWeatherRainStr(char *temp) {
       const char *rainSensorStr[4] = {L_INVALID, L_RAIN, L_WARN, L_DRY};
-      int i = lroundf(weatherSensor.rain());
+      int i = lroundf(environment.getRain());
       if (i < 0 || i > 3) i = 0;
       strcpy(temp, rainSensorStr[i]);
     }
@@ -213,7 +216,7 @@
 
   #if WEATHER_SKY_QUAL == ON
     void getWeatherSkyQualityStr(char *temp) {
-      float f = weatherSensor.skyQuality();
+      float f = environment.getSkyQuality();
       if (isnan(f)) {
         strcpy_P(temp, htmlStringInvalid);
       } else {

@@ -2,7 +2,9 @@
 #include "ThermostatTile.h"
 
 #if THERMOSTAT == ON
-  #include "../../libApp/thermostatSensor/ThermostatSensor.h"
+  #include "../../lib/environment/Environment.h"
+using onstep::environment::environment;
+
   #include "../../libApp/relay/Relay.h"
   #include "../../observatory/thermostat/Thermostat.h"
 
@@ -162,7 +164,7 @@
   }
 
   void getThermostatTemperatureStr(char *temp) {
-    float t = thermostatSensor.temperature();
+    float t = environment.getThermostatTemperature();
     if (isnan(t)) {
       strcpy_P(temp, htmlStringInvalid);
     } else {
@@ -185,7 +187,7 @@
 
   #if THERMOSTAT_HUMIDITY == ON
     void getThermostatHumidityStr(char *temp) {
-      float h = thermostatSensor.humidity();
+      float h = environment.getThermostatHumidity();
       if (isnan(h)) {
         strcpy_P(temp, htmlStringInvalid);
       } else {

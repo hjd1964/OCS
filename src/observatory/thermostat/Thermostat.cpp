@@ -8,7 +8,9 @@
 #include "../../lib/tasks/OnTask.h"
 #include "../../lib/nv/Nv.h"
 
-#include "../../libApp/thermostatSensor/ThermostatSensor.h"
+#include "../../lib/environment/Environment.h"
+using onstep::environment::environment;
+
 #include "../../libApp/relay/Relay.h"
 
 #include "../roof/Roof.h"
@@ -21,8 +23,6 @@ void Thermostat::init() {
   if (!nv().kv().getOrInit("COOL_SETPOINT", coolSetpoint)) { DLF("WRN: Nv, init failed for COOL_SETPOINT"); }
   if (!nv().kv().getOrInit("HUMIDITY_SETPOINT", humiditySetpoint)) { DLF("WRN: Nv, init failed for HUMIDITY_SETPOINT"); }
 
-  thermostatSensor.init();
-
   // start polling task
   VF("MSG: Thermostat, start monitor task (rate 5 min priority 7)... ");
   if (tasks.add(5*60*1000UL, 0, true, 7, thermostatWrapper, "Thermst")) { VLF("success"); } else { VLF("FAILED!"); }
@@ -31,10 +31,10 @@ void Thermostat::init() {
 // control temperature & humidity in observatory, call once every 5 minutes
 void Thermostat::poll() {
   t2 = t1;
-  t1 = thermostatSensor.temperature();
+  t1 = environment.getThermostatTemperature();
   if (isnan(t2)) t2 = t1;
   averageTemperature = (t1 + t2)/2.0; // average last two readings
-  humidity = thermostatSensor.humidity();
+  humidity = environment.getThermostatHumidity();
 
   #if HEAT_RELAY != OFF
     if (!isnan(averageTemperature) && averageTemperature < getHeatSetpoint() && getHeatSetpoint() != 0
@@ -101,11 +101,11 @@ float Thermostat::getCoolSetpoint() {
 }
 
 float Thermostat::getTemperature() {
-  return thermostatSensor.temperature();
+  return environment.getThermostatTemperature();
 }
 
 float Thermostat::getHumidity() {
-  return thermostatSensor.humidity();
+  return environment.getThermostatHumidity();
 }
 
 void Thermostat::setHumiditySetpoint(float value) {

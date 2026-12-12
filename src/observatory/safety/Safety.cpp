@@ -7,7 +7,8 @@
 #include "../../lib/tasks/OnTask.h"
 #include "../../lib/sense/Sense.h"
 
-#include "../../libApp/weatherSensor/WeatherSensor.h"
+#include "../../lib/environment/Environment.h"
+using onstep::environment::environment;
 
 #include "../weather/Weather.h"
 #include "../roof/Roof.h"
@@ -44,7 +45,7 @@ void Safety::update() {
 
     #if WEATHER_RAIN == ON
       // check for invalid or wet (1=Wet, 2=Warn, 3=Dry)
-      f = weatherSensor.rain();
+      f = environment.getRain();
       if (isnan(f) || f < 2.0F) safe = false;
     #endif
     
@@ -56,7 +57,7 @@ void Safety::update() {
     
     #if WEATHER_WIND_SPD == ON
       // check for invalid or wind speed too high
-      f = weatherSensor.windspeed();
+      f = environment.getWindSpeed();
       if (isnan(f) || f < 0 || f > WEATHER_WIND_SPD_THRESHOLD) safe = false;
 
       #if WEATHER_WIND_ACCUMULATE > 0

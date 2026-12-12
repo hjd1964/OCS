@@ -6,7 +6,8 @@
 #ifdef THERMOSTAT_PRESENT
 
 #include "../../lib/convert/Convert.h"
-#include "../../libApp/thermostatSensor/ThermostatSensor.h"
+#include "../../lib/environment/Environment.h"
+using onstep::environment::environment;
 
 bool Thermostat::command(char reply[], char command[], char parameter[], bool *supressFrame, bool *numericReply, CommandError *commandError) {
   UNUSED(*commandError);

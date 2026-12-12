@@ -11,13 +11,14 @@
 #include "../../lib/ethernet/webServer/WebServer.h"
 #include "../../lib/wifi/webServer/WebServer.h"
 
-#include "../../libApp/weatherSensor/WeatherSensor.h"
+#include "../../lib/environment/Environment.h"
+using onstep::environment::Slot;
+using onstep::environment::environment;
 
 void weatherWrapper() { weather.poll(); }
 
 void Weather::init() {
-  weatherSensor.init();
-
+  initSkyCalibration();
   // start polling task
   VF("MSG: Weather, start monitor task (rate 2 sec priority 7)... ");
   if (tasks.add(2*1000, 0, true, 7, weatherWrapper, "Weathr")) { VLF("success"); } else { VLF("FAILED!"); }
@@ -26,8 +27,8 @@ void Weather::init() {
 void Weather::poll(void) {
   // Cloud sensor ------------------------------------------------------------
   // it might be a good idea to add some error checking and force the values to invalid if something is wrong
-  float ambientTemp = weatherSensor.temperature();
-  float skyTemp = weatherSensor.skyTemperature();
+  float ambientTemp = environment.getTemperature();
+  float skyTemp = environment.getSkyTemperature();
     skyDiffTemp = skyTemp - ambientTemp;
   if (isnan(skyDiffTemp)) {
     avgSkyDiffTemp = skyDiffTemp;
@@ -62,20 +63,20 @@ void Weather::poll(void) {
     lad = avgSkyDiffTemp;
 
     // Pressure ----------------------------------------------------------------
-    float p = weatherSensor.pressureSeaLevel();
+    float p = environment.getPressureSeaLevel(WEATHER_ALTITUDE, Slot::Outdoor);
 
     // Humidity ----------------------------------------------------------------
-    float h = weatherSensor.humidity();
+    float h = environment.getHumidity();
 
     // Wind speed --------------------------------------------------------------
-    float w = weatherSensor.windspeed();
+    float w = environment.getWindSpeed();
     if (isnan(wa))
       wa = w;
     else
       wa = ((wa*((float)(LOG_PERIOD_SECONDS)/2.0 - 1.0)) + w)/((float)(LOG_PERIOD_SECONDS)/2.0);
 
     // Sky quality -------------------------------------------------------------
-    float q = weatherSensor.skyQuality();
+    float q = environment.getSkyQuality();
 
     if (WATCHDOG_DURING_SD == OFF) { watchdog.disable(); }
 

@@ -8,7 +8,10 @@
 #include <ArduinoJson.h>
 #include "Alpaca.h"
 #include "../observatory/weather/Weather.h"
-#include "../libApp/weatherSensor/WeatherSensor.h"
+#include "../lib/environment/Environment.h"
+using onstep::environment::Metric;
+using onstep::environment::Slot;
+using onstep::environment::environment;
 
 extern JsonDocument alpacaJsonDoc;
 AlpacaConnection observingConditionsConnection;
@@ -32,7 +35,7 @@ void alpacaObservingConditionsAveragePeriod() {
 void alpacaObservingConditionsCloudCover() {
   if (!alpacaJsonStart()) return;
   if (!observingConditionsConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
-  if (WEATHER_CLOUD_CVR != ON || !weatherSensor.hasSkyTemperature() || !weatherSensor.hasTemperature()) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
+  if (WEATHER_CLOUD_CVR != ON || !environment.has(Slot::Outdoor, Metric::SkyTemperature) || !environment.has(Slot::Outdoor, Metric::Temperature)) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
   float value = weather.cloudCover();
   if (isnan(value)) { alpacaJsonFinish(DriverException, "Cloud cover reading unavailable"); return; }
   alpacaJsonDoc["Value"] = value;
@@ -42,9 +45,9 @@ void alpacaObservingConditionsCloudCover() {
 void alpacaObservingConditionsDewPoint() {
   if (!alpacaJsonStart()) return;
   if (!observingConditionsConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
-  if (!weatherSensor.hasTemperature() || !weatherSensor.hasHumidity()) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
-  float temperature = weatherSensor.temperature();
-  float humidity = weatherSensor.humidity();
+  if (!environment.has(Slot::Outdoor, Metric::Temperature) || !environment.has(Slot::Outdoor, Metric::Humidity)) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
+  float temperature = environment.getTemperature();
+  float humidity = environment.getHumidity();
   if (isnan(temperature) || isnan(humidity)) { alpacaJsonFinish(DriverException, "Dew point reading unavailable"); return; }
   alpacaJsonDoc["Value"] = temperature - (100.0 - humidity)/5.0;
   alpacaJsonFinish(NoException, "");
@@ -53,8 +56,8 @@ void alpacaObservingConditionsDewPoint() {
 void alpacaObservingConditionsHumidity() {
   if (!alpacaJsonStart()) return;
   if (!observingConditionsConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
-  if (!weatherSensor.hasHumidity()) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
-  float value = weatherSensor.humidity();
+  if (!environment.has(Slot::Outdoor, Metric::Humidity)) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
+  float value = environment.getHumidity();
   if (isnan(value)) { alpacaJsonFinish(DriverException, "Humidity reading unavailable"); return; }
   alpacaJsonDoc["Value"] = value;
   alpacaJsonFinish(NoException, "");
@@ -63,8 +66,8 @@ void alpacaObservingConditionsHumidity() {
 void alpacaObservingConditionsPressure() {
   if (!alpacaJsonStart()) return;
   if (!observingConditionsConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
-  if (!weatherSensor.hasPressure()) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
-  float value = weatherSensor.pressure();
+  if (!environment.has(Slot::Outdoor, Metric::Pressure)) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
+  float value = environment.getPressure();
   if (isnan(value)) { alpacaJsonFinish(DriverException, "Pressure reading unavailable"); return; }
   alpacaJsonDoc["Value"] = value;
   alpacaJsonFinish(NoException, "");
@@ -85,8 +88,8 @@ void alpacaObservingConditionsSkyBrightness() {
 void alpacaObservingConditionsSkyQuality() {
   if (!alpacaJsonStart()) return;
   if (!observingConditionsConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
-  if (!weatherSensor.hasSkyQuality()) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
-  float value = weatherSensor.skyQuality();
+  if (!environment.has(Slot::Outdoor, Metric::SkyQuality)) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
+  float value = environment.getSkyQuality();
   if (isnan(value)) { alpacaJsonFinish(DriverException, "Sky quality reading unavailable"); return; }
   alpacaJsonDoc["Value"] = value;
   alpacaJsonFinish(NoException, "");
@@ -95,8 +98,8 @@ void alpacaObservingConditionsSkyQuality() {
 void alpacaObservingConditionsSkyTemperature() {
   if (!alpacaJsonStart()) return;
   if (!observingConditionsConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
-  if (!weatherSensor.hasSkyTemperature()) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
-  float value = weatherSensor.skyTemperature();
+  if (!environment.has(Slot::Outdoor, Metric::SkyTemperature)) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
+  float value = environment.getSkyTemperature();
   if (isnan(value)) { alpacaJsonFinish(DriverException, "Sky temperature reading unavailable"); return; }
   alpacaJsonDoc["Value"] = value;
   alpacaJsonFinish(NoException, "");
@@ -110,8 +113,8 @@ void alpacaObservingConditionsStarFwhm() {
 void alpacaObservingConditionsTemperature() {
   if (!alpacaJsonStart()) return;
   if (!observingConditionsConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
-  if (!weatherSensor.hasTemperature()) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
-  float value = weatherSensor.temperature();
+  if (!environment.has(Slot::Outdoor, Metric::Temperature)) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
+  float value = environment.getTemperature();
   if (isnan(value)) { alpacaJsonFinish(DriverException, "Temperature reading unavailable"); return; }
   alpacaJsonDoc["Value"] = value;
   alpacaJsonFinish(NoException, "");
@@ -132,8 +135,8 @@ void alpacaObservingConditionsWindGust() {
 void alpacaObservingConditionsWindSpeed() {
   if (!alpacaJsonStart()) return;
   if (!observingConditionsConnection.isConnected()) { alpacaJsonFinish(NotConnectedException, NotConnectedMessage); return; }
-  if (!weatherSensor.hasWindspeed()) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
-  float value = weatherSensor.windspeed();
+  if (!environment.has(Slot::Outdoor, Metric::WindSpeed)) { alpacaJsonFinish(NotImplementedException, NotImplementedMessage); return; }
+  float value = environment.getWindSpeed();
   if (isnan(value)) { alpacaJsonFinish(DriverException, "Wind speed reading unavailable"); return; }
   alpacaJsonDoc["Value"] = value/3.6;
   alpacaJsonFinish(NoException, "");
@@ -150,11 +153,11 @@ void alpacaObservingConditionsSensorDescription() {
 
   String sensorName = alpacaArgLowerCase("sensorname");
   if (sensorName.equals("cloudcover")) {
-    if (WEATHER_CLOUD_CVR == ON && weatherSensor.hasSkyTemperature() && weatherSensor.hasTemperature()) {
+    if (WEATHER_CLOUD_CVR == ON && environment.has(Slot::Outdoor, Metric::SkyTemperature) && environment.has(Slot::Outdoor, Metric::Temperature)) {
       char temp[128] = "";
-      sstrcpy(temp, weatherSensor.skyTemperatureName());
+      sstrcpy(temp, environment.sourceName(Slot::Outdoor, Metric::SkyTemperature));
       strcat(temp, " & ");
-      strcat(temp, weatherSensor.temperatureName());
+      strcat(temp, environment.sourceName(Slot::Outdoor, Metric::Temperature));
       alpacaJsonDoc["Value"] = temp;
       alpacaJsonFinish(NoException, "");
     } else {
@@ -164,11 +167,11 @@ void alpacaObservingConditionsSensorDescription() {
   } else
 
   if (sensorName.equals("dewpoint")) {
-    if (weatherSensor.hasTemperature() && weatherSensor.hasHumidity()) {
+    if (environment.has(Slot::Outdoor, Metric::Temperature) && environment.has(Slot::Outdoor, Metric::Humidity)) {
       char temp[128] = "";
-      sstrcpy(temp, weatherSensor.temperatureName());
+      sstrcpy(temp, environment.sourceName(Slot::Outdoor, Metric::Temperature));
       strcat(temp, " & ");
-      strcat(temp, weatherSensor.humidityName());
+      strcat(temp, environment.sourceName(Slot::Outdoor, Metric::Humidity));
       alpacaJsonDoc["Value"] = temp;
       alpacaJsonFinish(NoException, "");
     } else {
@@ -178,8 +181,8 @@ void alpacaObservingConditionsSensorDescription() {
   } else
 
   if (sensorName.equals("humidity")) {
-    if (weatherSensor.hasHumidity()) {
-      alpacaJsonDoc["Value"] = weatherSensor.humidityName();
+    if (environment.has(Slot::Outdoor, Metric::Humidity)) {
+      alpacaJsonDoc["Value"] = environment.sourceName(Slot::Outdoor, Metric::Humidity);
       alpacaJsonFinish(NoException, "");
     } else {
       alpacaJsonDoc["Value"] = "";
@@ -188,8 +191,8 @@ void alpacaObservingConditionsSensorDescription() {
   } else
 
   if (sensorName.equals("pressure")) {
-    if (weatherSensor.hasPressure()) {
-      alpacaJsonDoc["Value"] = weatherSensor.pressureName();
+    if (environment.has(Slot::Outdoor, Metric::Pressure)) {
+      alpacaJsonDoc["Value"] = environment.sourceName(Slot::Outdoor, Metric::Pressure);
       alpacaJsonFinish(NoException, "");
     } else {
       alpacaJsonDoc["Value"] = "";
@@ -208,8 +211,8 @@ void alpacaObservingConditionsSensorDescription() {
   } else
 
   if (sensorName.equals("skyquality")) {
-    if (weatherSensor.hasSkyQuality()) {
-      alpacaJsonDoc["Value"] = weatherSensor.skyQualityName();
+    if (environment.has(Slot::Outdoor, Metric::SkyQuality)) {
+      alpacaJsonDoc["Value"] = environment.sourceName(Slot::Outdoor, Metric::SkyQuality);
       alpacaJsonFinish(NoException, "");
     } else {
       alpacaJsonDoc["Value"] = "";
@@ -223,8 +226,8 @@ void alpacaObservingConditionsSensorDescription() {
   } else
 
   if (sensorName.equals("skytemperature")) {
-    if (weatherSensor.hasSkyTemperature()) {
-      alpacaJsonDoc["Value"] = weatherSensor.skyTemperatureName();
+    if (environment.has(Slot::Outdoor, Metric::SkyTemperature)) {
+      alpacaJsonDoc["Value"] = environment.sourceName(Slot::Outdoor, Metric::SkyTemperature);
       alpacaJsonFinish(NoException, "");
     } else {
       alpacaJsonDoc["Value"] = "";
@@ -233,8 +236,8 @@ void alpacaObservingConditionsSensorDescription() {
   } else
 
   if (sensorName.equals("temperature")) {
-    if (weatherSensor.hasTemperature()) {
-      alpacaJsonDoc["Value"] = weatherSensor.temperatureName();
+    if (environment.has(Slot::Outdoor, Metric::Temperature)) {
+      alpacaJsonDoc["Value"] = environment.sourceName(Slot::Outdoor, Metric::Temperature);
       alpacaJsonFinish(NoException, "");
     } else {
       alpacaJsonDoc["Value"] = "";
@@ -253,8 +256,8 @@ void alpacaObservingConditionsSensorDescription() {
   } else
 
   if (sensorName.equals("windspeed")) {
-    if (weatherSensor.hasWindspeed()) {
-      alpacaJsonDoc["Value"] = weatherSensor.windspeedName();
+    if (environment.has(Slot::Outdoor, Metric::WindSpeed)) {
+      alpacaJsonDoc["Value"] = environment.sourceName(Slot::Outdoor, Metric::WindSpeed);
       alpacaJsonFinish(NoException, "");
     } else {
       alpacaJsonDoc["Value"] = "";
@@ -278,43 +281,43 @@ void alpacaObservingConditionsTimeSinceLastUpdate() {
 
   if (sensorName.length() == 0) {
     supported = true;
-    age = weatherSensor.age();
+    age = environment.age(Slot::Outdoor, millis());
   } else
   if (sensorName.equals("cloudcover")) {
-    supported = WEATHER_CLOUD_CVR == ON && weatherSensor.hasSkyTemperature() && weatherSensor.hasTemperature();
-    float skyAge = weatherSensor.age(WM_SKY_TEMPERATURE);
-    float ambientAge = weatherSensor.age(WM_TEMPERATURE);
+    supported = WEATHER_CLOUD_CVR == ON && environment.has(Slot::Outdoor, Metric::SkyTemperature) && environment.has(Slot::Outdoor, Metric::Temperature);
+    float skyAge = environment.age(Slot::Outdoor, Metric::SkyTemperature, millis());
+    float ambientAge = environment.age(Slot::Outdoor, Metric::Temperature, millis());
     if (skyAge >= 0.0F && ambientAge >= 0.0F) age = max(skyAge, ambientAge);
   } else
   if (sensorName.equals("dewpoint")) {
-    supported = weatherSensor.hasTemperature() && weatherSensor.hasHumidity();
-    float temperatureAge = weatherSensor.age(WM_TEMPERATURE);
-    float humidityAge = weatherSensor.age(WM_HUMIDITY);
+    supported = environment.has(Slot::Outdoor, Metric::Temperature) && environment.has(Slot::Outdoor, Metric::Humidity);
+    float temperatureAge = environment.age(Slot::Outdoor, Metric::Temperature, millis());
+    float humidityAge = environment.age(Slot::Outdoor, Metric::Humidity, millis());
     if (temperatureAge >= 0.0F && humidityAge >= 0.0F) age = max(temperatureAge, humidityAge);
   } else
   if (sensorName.equals("humidity")) {
-    supported = weatherSensor.hasHumidity();
-    age = weatherSensor.age(WM_HUMIDITY);
+    supported = environment.has(Slot::Outdoor, Metric::Humidity);
+    age = environment.age(Slot::Outdoor, Metric::Humidity, millis());
   } else
   if (sensorName.equals("pressure")) {
-    supported = weatherSensor.hasPressure();
-    age = weatherSensor.age(WM_PRESSURE);
+    supported = environment.has(Slot::Outdoor, Metric::Pressure);
+    age = environment.age(Slot::Outdoor, Metric::Pressure, millis());
   } else
   if (sensorName.equals("skyquality")) {
-    supported = weatherSensor.hasSkyQuality();
-    age = weatherSensor.age(WM_SKY_QUALITY);
+    supported = environment.has(Slot::Outdoor, Metric::SkyQuality);
+    age = environment.age(Slot::Outdoor, Metric::SkyQuality, millis());
   } else
   if (sensorName.equals("skytemperature")) {
-    supported = weatherSensor.hasSkyTemperature();
-    age = weatherSensor.age(WM_SKY_TEMPERATURE);
+    supported = environment.has(Slot::Outdoor, Metric::SkyTemperature);
+    age = environment.age(Slot::Outdoor, Metric::SkyTemperature, millis());
   } else
   if (sensorName.equals("temperature")) {
-    supported = weatherSensor.hasTemperature();
-    age = weatherSensor.age(WM_TEMPERATURE);
+    supported = environment.has(Slot::Outdoor, Metric::Temperature);
+    age = environment.age(Slot::Outdoor, Metric::Temperature, millis());
   } else
   if (sensorName.equals("windspeed")) {
-    supported = weatherSensor.hasWindspeed();
-    age = weatherSensor.age(WM_WIND_SPEED);
+    supported = environment.has(Slot::Outdoor, Metric::WindSpeed);
+    age = environment.age(Slot::Outdoor, Metric::WindSpeed, millis());
   } else
   if (!sensorName.equals("rainrate") && !sensorName.equals("skybrightness") &&
       !sensorName.equals("starfwhm") && !sensorName.equals("winddirection") && !sensorName.equals("windgust")) {
