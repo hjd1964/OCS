@@ -79,3 +79,4 @@
                                           //         X8574: for one to four (by GPIO_PCF8574_I2C_NUM_DEVICES) 8-Ch I2C gpio.
                                           //         SSR74HC595: for up to 32-ch gpio (serial shift register, output only.)
                                           //         Works w/OCS sense and relays, channels assigned in order pin# 512 and up.
+                                          //         MCP23008/17 use built-in HAL_WIRE support; see src/lib/gpioEx/mcp23x/README.md.
