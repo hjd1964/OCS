@@ -9,7 +9,10 @@
 #include "Alpaca.h"
 #include "../observatory/safety/Safety.h"
 #include "../pages/htmlHeaders.h"
-#include "../libApp/weatherSensor/WeatherSensor.h"
+#include "../lib/environment/Environment.h"
+using onstep::environment::Metric;
+using onstep::environment::Slot;
+using onstep::environment::environment;
 
 void alpacaSetup() {
   char temp[256] = "";
@@ -82,17 +85,17 @@ void alpacaSetup() {
 
     apc.sendContent(F("Device:<br/>\r\n"));
 
-    sprintf(temp, "&nbsp;&nbsp;Humidity: %s%s<br/>\r\n", weatherSensor.humidityName(), isnan(weatherSensor.humidity()) ? " (inactive)" : "");
+    sprintf(temp, "&nbsp;&nbsp;Humidity: %s%s<br/>\r\n", environment.sourceName(Slot::Outdoor, Metric::Humidity), isnan(environment.getHumidity()) ? " (inactive)" : "");
     apc.sendContent(temp);
-    sprintf(temp, "&nbsp;&nbsp;Pressure: %s%s<br/>\r\n", weatherSensor.pressureName(), isnan(weatherSensor.pressure()) ? " (inactive)" : "");
+    sprintf(temp, "&nbsp;&nbsp;Pressure: %s%s<br/>\r\n", environment.sourceName(Slot::Outdoor, Metric::Pressure), isnan(environment.getPressure()) ? " (inactive)" : "");
     apc.sendContent(temp);
-    sprintf(temp, "&nbsp;&nbsp;Sky Quality: %s%s<br/>\r\n", weatherSensor.skyQualityName(), isnan(weatherSensor.skyQuality()) ? " (inactive)" : "");
+    sprintf(temp, "&nbsp;&nbsp;Sky Quality: %s%s<br/>\r\n", environment.sourceName(Slot::Outdoor, Metric::SkyQuality), isnan(environment.getSkyQuality()) ? " (inactive)" : "");
     apc.sendContent(temp);
-    sprintf(temp, "&nbsp;&nbsp;Sky Temperature: %s%s<br/>\r\n", weatherSensor.skyTemperatureName(), isnan(weatherSensor.skyTemperature()) ? " (inactive)" : "");
+    sprintf(temp, "&nbsp;&nbsp;Sky Temperature: %s%s<br/>\r\n", environment.sourceName(Slot::Outdoor, Metric::SkyTemperature), isnan(environment.getSkyTemperature()) ? " (inactive)" : "");
     apc.sendContent(temp);
-    sprintf(temp, "&nbsp;&nbsp;Temperature: %s%s<br/>\r\n", weatherSensor.temperatureName(), isnan(weatherSensor.temperature()) ? " (inactive)" : "");
+    sprintf(temp, "&nbsp;&nbsp;Temperature: %s%s<br/>\r\n", environment.sourceName(Slot::Outdoor, Metric::Temperature), isnan(environment.getTemperature()) ? " (inactive)" : "");
     apc.sendContent(temp);
-    sprintf(temp, "&nbsp;&nbsp;Wind Speed: %s%s<br/>\r\n", weatherSensor.windspeedName(), isnan(weatherSensor.windspeed()) ? " (inactive)" : "");
+    sprintf(temp, "&nbsp;&nbsp;Wind Speed: %s%s<br/>\r\n", environment.sourceName(Slot::Outdoor, Metric::WindSpeed), isnan(environment.getWindSpeed()) ? " (inactive)" : "");
     apc.sendContent(temp);
 
     apc.sendContent(F("<br/>&nbsp;&nbsp;No setup supported.<br/>\r\n"));
