@@ -128,6 +128,9 @@ See [Weather setup](../WEATHER_SETUP.md) for sensor selection and thresholds.
 | `:GC#` | Description followed by `#` | Cloud-cover description. |
 | `:Gh#` | One decimal place followed by `#` | Relative humidity, percent. |
 | `:GQ#` | One decimal place followed by `#` | Sky brightness, mag/arcsec squared. |
+| `:GQC#` | `state,samples,dark0,dark1,zeroPoint#` | TSL2591 calibration. Dark capture state: 0 idle, 1 running, 2 complete and saved, 3 failed. Offsets are High gain / 100 ms counts. |
+| `:SQD#` | `1` or `0` | Start asynchronous 16-frame TSL2591 dark capture with the sensor completely covered. Poll `:GQC#` for completion. |
+| `:SQn#` | `1` or `0` | Assign reference brightness `n` in mag/arcsec squared to the latest valid TSL2591 sky reading and save its zero point. Example: `:SQ21.5#`. |
 | `:GR#` | `1#`, `2#`, or `3#` | Rain, warning, or dry respectively. |
 | `:GW#` | `OK#`, `HIGH#`, or platform NaN text followed by `#` | Wind compared with the configured threshold. |
 | `:Gw#` | Rounded integer or platform NaN text, followed by `#` | Wind speed, km/h; NaN means no usable reading. |
@@ -135,6 +138,12 @@ See [Weather setup](../WEATHER_SETUP.md) for sensor selection and thresholds.
 
 Sensor names are available with `:G1N#`, `:G2N#`, `:GbN#`, `:GhN#`, `:GQN#`,
 `:GRN#`, and `:GwN#`. Each returns a name followed by `#`.
+
+The calibration commands require `WEATHER_SENSOR_SKYQ_TSL2591`. OCS saves
+successful dark and sky calibrations in NV and restores them at startup.
+After dark capture, uncover the sensor and wait for a new sky acquisition
+before assigning the reference; a covered sample cannot serve as a reference.
+See [the calibration procedure](../WEATHER_SETUP.md#sky-quality-and-charts).
 
 ## Roof or shutter
 
