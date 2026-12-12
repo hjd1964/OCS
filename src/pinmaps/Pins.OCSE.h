@@ -2,6 +2,8 @@
 // Pin map for the ESP32-S DevKitC
 #pragma once
 
+// Intended NV_DEFAULT storage: NV_ESP (ESP32 flash EEPROM emulation).
+
 #if defined(ESP32)
 
 #define OPERATIONAL_MODE        WIFI

@@ -2,6 +2,8 @@
 // Pin map for OCS hardware version 4 using the Teensy3.5, 3.6, or 4.1
 #pragma once
 
+// Intended NV_DEFAULT storage: NV_EEPROM (Teensy core EEPROM).
+
 #if defined(ARDUINO_TEENSY41) || defined(__MK66FX1M0__) || defined(__MK64FX512__)
 
 #ifndef OPERATIONAL_MODE

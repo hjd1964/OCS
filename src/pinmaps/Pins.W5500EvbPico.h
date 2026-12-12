@@ -3,6 +3,8 @@
 // Board wiring: https://docs.wiznet.io/Product/Chip/Ethernet/W5500/w5500-evb-pico
 #pragma once
 
+// Intended NV_DEFAULT storage: NV_PICO (Arduino-Pico flash EEPROM emulation).
+
 #if !defined(ARDUINO_ARCH_RP2040) || defined(PICO_RP2350) || defined(__MBED__)
   #error "W5500_EVB_PICO requires the RP2040 Arduino-Pico core (Earle Philhower)."
 #endif

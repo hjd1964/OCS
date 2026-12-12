@@ -6,7 +6,13 @@ flash-commit behavior.
 
 ## Backend overrides
 
-An explicit `NV_DRIVER` overrides the platform default. Non-Mbed Arduino-Pico
+An explicit `NV_DRIVER` (including `OFF`) takes priority. With `NV_DEFAULT`,
+storage is selected after the pinmap: fitted board EEPROM, then platform
+EEPROM/emulation, then the ZS-042 AT24C32 fallback (4 KiB at `0x57`). Each board
+pinmap notes its intended default. See the
+[shared selector](../../src/lib/nv/NvSelect.h).
+
+Non-Mbed Arduino-Pico
 builds use `NV_PICO` and the core's bundled `EEPROM.h`; Mbed builds retain the
 external AT24C32 default. Switching drivers does not migrate saved data between
 backends. The new store initializes from configured defaults.

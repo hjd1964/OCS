@@ -11,6 +11,7 @@
 #include "HAL/HAL.h"
 #include "lib/Macros.h"
 #include "pinmaps/Models.h"
+#include "lib/nv/NvSelect.h"
 #include "lib/debug/Debug.h"
 
 #include "lib/convert/Convert.h"

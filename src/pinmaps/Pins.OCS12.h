@@ -2,6 +2,8 @@
 // Pin map for OCS hardware 1 or 2 using the Mega1280 or Mega2560
 #pragma once
 
+// Intended NV_DEFAULT storage: NV_EEPROM (AVR native EEPROM).
+
 #if defined(__AVR_ATmega2560__) || defined(__AVR_ATmega1280__)
 
 #define OPERATIONAL_MODE       ETHERNET_W5100
