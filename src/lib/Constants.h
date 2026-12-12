@@ -146,7 +146,7 @@
 #define NV_KEY_VALUE                111111111UL
 
 #define NV_DEF                      0
-#define NV_DEFAULT                  0  // PLATFORM SPECIFIC (HAL)
+#define NV_DEFAULT                  0  // PINMAP DEFAULT, THEN PLATFORM STORAGE, THEN ZS-042 AT24C32
 #define NV_EEPROM                   1  // EEPROM.h
 #define NV_ESP                      2  // ESP8266/ESP32 EEPROM emulation with commits
 #define NV_M0                       3  // Arduino M0 EEPROM emulation with commits
