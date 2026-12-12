@@ -166,11 +166,13 @@
 #define WEATHER_SKY_QUAL              OFF //    OFF, ON for measuring sky quality (darkness in magnitudes per sq arc-sec.)    Option
 
 // WEATHER SENSORS ----------------------
-#define WEATHER_SENSOR_TIMEOUT       120 //    120, n. Where n=1..3600 seconds before a stale reading becomes unavailable.  Adjust
+#define WEATHER_SENSOR_TIMEOUT       120 //    120, n. Where n=0..3600 seconds before a stale reading becomes unavailable; 0 disables expiry.  Adjust
 
 #define WEATHER_SENSOR_TPH_BME280     OFF //    OFF, 0x76 or 0x77 (I2C Address) to enable. Temperature, pressure, humidity.   Option
+#define WEATHER_SENSOR_TPH_BME280_SPI OFF // OFF or SPI chip-select pin; leave the I2C setting OFF.
 
 #define WEATHER_SENSOR_TP_BMP280      OFF //    OFF, 0x76 or 0x77 (I2C Address) to enable. Temperature, pressure.             Option
+#define WEATHER_SENSOR_TP_BMP280_SPI OFF // OFF or SPI chip-select pin; leave the I2C setting OFF.
 
 #define WEATHER_SENSOR_TP_BMP085      OFF //    OFF, 0x77 (I2C Address) to enable. Temperature, pressure. For BMP180 also.    Option
 
@@ -200,7 +202,7 @@
 
 #define WEATHER_SENSOR_CLOUD_MLX90614 OFF //    OFF, 0x5A (I2C Address) to enable. Gets IR sky IR temp. for cloud detection.  Adjust
 
-#define WEATHER_SENSOR_SKYQ_TSL2591   OFF //    OFF, 0x28 (I2C Address) to enable. Sky brightness for sky quality estimate.   Option
+#define WEATHER_SENSOR_SKYQ_TSL2591   OFF //    OFF, 0x29 (I2C Address) to enable. Sky brightness; legacy 0x28 also accepted. Option
 
 // THERMOSTAT PANEL ----------------------------------------------------------------------------------------------------------------
 #define THERMOSTAT                    OFF //    OFF, ON to enable the OCS website thermostat panel display.                   Option
@@ -213,11 +215,13 @@
 #define HUMIDITY_WITH_ROOF_OPEN       OFF //    OFF, ON Dehumidify control whilst roof is open.                               Option
 
 // THERMOSTAT SENSORS -------------------
-#define THERMOSTAT_SENSOR_TIMEOUT     120 //    120, n. Where n=1..3600 seconds before a stale reading becomes unavailable.  Adjust
+#define THERMOSTAT_SENSOR_TIMEOUT     120 //    120, n. Where n=0..3600 seconds before a stale reading becomes unavailable; 0 disables expiry.  Adjust
 
 #define THERMOSTAT_SENSOR_TPH_BME280  OFF //    OFF, 0x76 or 0x77 (I2C Address) to enable. Temperature, pressure, humidity.   Option
+#define THERMOSTAT_SENSOR_TPH_BME280_SPI OFF // OFF or SPI chip-select pin; leave the I2C setting OFF.
 
 #define THERMOSTAT_SENSOR_TP_BMP280   OFF //    OFF, 0x76 or 0x77 (I2C Address) to enable. Temperature, pressure.             Option
+#define THERMOSTAT_SENSOR_TP_BMP280_SPI OFF // OFF or SPI chip-select pin; leave the I2C setting OFF.
 
 #define THERMOSTAT_SENSOR_TP_BMP085   OFF //    OFF, 0x77 (I2C Address) to enable. Temperature, pressure. For BMP180 also.    Option
 
