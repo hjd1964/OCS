@@ -24,7 +24,7 @@ on TCP ports 9998/9999 for Ethernet or 9996 through 9999 for Wi-Fi. Each port su
 a separate persistent command connection, which closes after two minutes of inactivity.
 ASCOM Alpaca uses its own HTTP API, separate from this command protocol.
 
-See [Serial connections](../SERIAL_NOTES.md) for port selection and conflicts.
+See [Serial connections](../setup/connections.md) for port selection and conflicts.
 OnStepX's mount, focuser, and generic axis service commands are not added to
 OCS by the presence of shared library code; use the commands documented here.
 
@@ -55,7 +55,7 @@ return `0`.
 
 Analog full scale depends on the board. Use a configured channel with a valid
 reading. Although configuration supports 16 channels, this
-command has no encoding for channel 16. See [Analog inputs](../ANALOG_NOTES.md).
+command has no encoding for channel 16. See [Analog inputs](../setup/analog.md).
 
 ## Relays and power
 
@@ -77,7 +77,7 @@ For `:GRn#` and `:SRn,state#`, use one or two digits for the relay number, from
 
 ## Lighting
 
-Requires lighting configured in Config.h; see [Lighting](../LIGHTING_SETUP.md).
+Requires lighting configured in Config.h; see [Lighting](../setup/lighting.md).
 
 | Command | Reply | Meaning |
 | --- | --- | --- |
@@ -92,7 +92,7 @@ LED strip; the resulting physical output depends on the lighting hardware.
 ## Thermostat
 
 Requires a configured thermostat; each setpoint command also requires its
-corresponding relay. See [Thermostat setup](../THERMOSTAT_SETUP.md).
+corresponding relay. See [Thermostat setup](../setup/thermostat.md).
 
 | Command | Reply | Meaning |
 | --- | --- | --- |
@@ -116,7 +116,7 @@ Invalid sensor readings may appear as NaN text.
 ## Weather
 
 Requires configured weather sensors. NaN means no usable reading is available.
-See [Weather setup](../WEATHER_SETUP.md) for sensor selection and thresholds.
+See [Weather setup](../setup/weather.md) for sensor selection and thresholds.
 
 | Command | Reply | Meaning |
 | --- | --- | --- |
@@ -143,11 +143,11 @@ The calibration commands require `WEATHER_SENSOR_SKYQ_TSL2591`. OCS saves
 successful dark and sky calibrations in NV and restores them at startup.
 After dark capture, uncover the sensor and wait for a new sky acquisition
 before assigning the reference; a covered sample cannot serve as a reference.
-See [the calibration procedure](../WEATHER_SETUP.md#sky-quality-and-charts).
+See [the calibration procedure](../setup/weather.md#sky-quality-and-charts).
 
 ## Roof or shutter
 
-Requires configured roof/shutter controls; see [Roof setup](../ROOF_SETUP.md).
+Requires configured roof/shutter controls; see [Roof setup](../setup/roof.md).
 
 | Command | Reply | Meaning |
 | --- | --- | --- |
@@ -164,7 +164,7 @@ unavailable in this version.
 
 ## Dome
 
-Requires configured dome axes; see [Dome setup](../DOME_SETUP.md).
+Requires configured dome axes; see [Dome setup](../setup/dome.md).
 
 | Command | Reply | Meaning |
 | --- | --- | --- |
@@ -227,4 +227,4 @@ The reply is `payloadCCS#`, with a checksum of the reply payload and the same
 sequence identifier. These checksum fields also apply to otherwise boolean
 or unframed replies.
 
-[Advanced topics](README.md) | [Setup guides](../README.md)
+[Documentation home](../README.md)

@@ -2,7 +2,7 @@
 
 The status panel displays mains availability, supply/battery measurements,
 and optional processor information. Configure the **Status Panel Features**
-section of [Config.h](../Config.h).
+section of [Config.h](../../Config.h).
 
 `TIME_DISPLAY STD` shows local standard time using `TIME_ZONE`.
 `TIME_DISPLAY UT1` shows universal time without the local timezone offset.
@@ -23,7 +23,7 @@ Set `STAT ON`, then enable the measurements you have connected:
 
 Sense and Analog numbers select numbered board inputs, not raw processor pins.
 Voltage/current channels also need their conversion formulas configured.
-See [Analog measurements](ANALOG_NOTES.md). The supplied `x*NAN` formulas are
+See [Analog measurements](analog.md). The supplied `x*NAN` formulas are
 placeholders and will not give useful measurements.
 
 ## Mains loss and safety status
@@ -38,7 +38,7 @@ With `ASCOM_ALPACA_SERVER ON`, mains sensing also provides an Alpaca
 SafetyMonitor device, even when no weather measurements are enabled.
 
 Automatic roof closure is selected separately with `ROOF_AUTOCLOSE_SAFETY`.
-See [Roof control](ROOF_SETUP.md) for setup and current automatic-closing
+See [Roof control](roof.md) for setup and current automatic-closing
 limitations.
 
 ## Check operation
@@ -48,4 +48,4 @@ mains indication follows the mains-monitor input. `:GP#` reports `OK#`,
 `OUT#`, or `N/A#` if mains sensing is not configured; `:Gs#` reports combined
 observatory safety status.
 
-[All setup guides](README.md)
+[Documentation home](../README.md)

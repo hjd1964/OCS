@@ -2,7 +2,7 @@
 
 OCS displays outside conditions and can use rain, wind, cloud cover, and mains
 availability to decide whether conditions are safe. Configure the **Weather
-Panel** and **Weather Sensors** sections of [Config.h](../Config.h).
+Panel** and **Weather Sensors** sections of [Config.h](../../Config.h).
 
 ## Enable measurements and select sensors
 
@@ -22,7 +22,7 @@ sensor. Leave unused sensor choices `OFF`. Configure one source per reading
 unless deliberately combining sensors; enabling several temperature sensors
 does not average them together or provide an automatic backup.
 
-If a reading is unavailable, check the sensor connection and allow time for a valid sample. Details for software clients are in the [weather API reference](reference/EQUIPMENT.md#weather-readings-through-alpaca).
+If a reading is unavailable, check the sensor connection and allow time for a valid sample. Details for software clients are in the [weather API reference](../reference/equipment-api.md#weather-readings-through-alpaca).
 
 `WEATHER_SENSOR_TIMEOUT` sets how many seconds a reading may go without a valid
 sample before it becomes unavailable (NaN). The default is 120 seconds; choose
@@ -50,16 +50,16 @@ Indoor thermostat sensors have separate settings. If indoor and outdoor I2C
 sensors share a bus, they need distinct supported addresses.
 
 BME280 support is built in for both weather and thermostat. It does not require
-the Adafruit BME280 library; see the [shared driver](../src/lib/environment/bme280/README.md).
-BMP280 also uses a [built-in shared driver](../src/lib/environment/bmp280/README.md)
+the Adafruit BME280 library; see the [shared driver](../../src/lib/environment/bme280/README.md).
+BMP280 also uses a [built-in shared driver](../../src/lib/environment/bmp280/README.md)
 and no longer requires the Adafruit BMP280 library. Both sensors sleep between
 forced measurements to limit self-heating.
 
-BMP085/BMP180 now also uses a [built-in driver](../src/lib/environment/bmp085/README.md),
+BMP085/BMP180 now also uses a [built-in driver](../../src/lib/environment/bmp085/README.md),
 with single-shot conversions and standby between polls. The Adafruit BMP085
 library is no longer required.
 
-Si7021/HTU21D now uses a [built-in driver](../src/lib/environment/si7021/README.md)
+Si7021/HTU21D now uses a [built-in driver](../../src/lib/environment/si7021/README.md)
 with CRC checks, heater disabled and short callbacks between conversions.
 The Adafruit Si7021 and HTU21DF libraries are no longer required. Two such sensors
 need separate buses because both have fixed address `0x40`; use the per-slot
@@ -78,7 +78,7 @@ are connected to the selected bus.
 
 For DHT sensors, choose a Sense input that exists on your controller.
 An unavailable input prevents that sensor from starting.
-DHT11, DHT21 and DHT22 use a [built-in driver](../src/lib/environment/dht/README.md);
+DHT11, DHT21 and DHT22 use a [built-in driver](../../src/lib/environment/dht/README.md);
 the external DHT library is no longer needed. Allow two seconds after startup
 before the first reading. Two physical DHT sensors need separate Sense inputs.
 Reception uses edge interrupts where available, with a polling fallback bounded
@@ -89,7 +89,7 @@ to 10 ms on other pins; global interrupts remain enabled.
 Enable `WEATHER_TEMPERATURE`, `WEATHER_HUMIDITY`, and/or `WEATHER_PRESSURE` for
 the available readings. Temperature is measured in degrees C, humidity in
 percent, and pressure in mbar. Display units can be changed with
-`DISPLAY_LANGUAGE`; command units are listed in [Commands](reference/COMMAND_REFERENCE.md).
+`DISPLAY_LANGUAGE`; command units are listed in [Commands](../reference/commands.md).
 
 Set `WEATHER_ALTITUDE` to your site's altitude in metres for pressure
 compensation where used. `WEATHER_NOMINAL_PRESSURE` sets the pressure chart's
@@ -195,7 +195,7 @@ Enable `WEATHER_CLOUD_CVR` and select the MLX90614. Cloud estimation needs both
 sky infrared temperature and a valid outside-air temperature, so also provide
 an ambient-temperature sensor.
 
-The MLX90614 uses the [built-in shared driver](../src/lib/environment/mlx90614/README.md);
+The MLX90614 uses the [built-in shared driver](../../src/lib/environment/mlx90614/README.md);
 the Adafruit MLX90614 library is no longer required. Reads check SMBus PEC and
 the device's error flag. Its transactions use a 10..100 kHz bus clock, temporarily
 reducing and restoring a faster configured clock. The sensor remains in
@@ -288,7 +288,7 @@ roughly 30-second intervals. Check sensor names and values, including the
 rain and wind responses. `NaN` means no usable reading, not a safe condition.
 
 `:Gs#` reads the combined safety status. To act on it, configure
-`ROOF_AUTOCLOSE_SAFETY ON` as described in [Roof control](ROOF_SETUP.md).
+`ROOF_AUTOCLOSE_SAFETY ON` as described in [Roof control](roof.md).
 Displaying weather alone does not enable automatic roof closing.
 
-[All setup guides](README.md)
+[Documentation home](../README.md)

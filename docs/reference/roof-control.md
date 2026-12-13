@@ -1,7 +1,7 @@
 # Roof PWM and Control Sequencing
 
 The normal drive choices, end switches, interlocks, manual checks, and closing
-schedule are in [Roof/shutter setup](../ROOF_SETUP.md). Use this page for PWM
+schedule are in [Roof/shutter setup](../setup/roof.md). Use this page for PWM
 configuration and the sequencing of an opener or mount-parking handshake.
 
 ## PWM drive and soft start
@@ -39,7 +39,7 @@ command. The fault indication remains available for diagnosis.
 | OCS cannot monitor park completion | Rejects the close request before sending a park signal. |
 
 For assigning the connection, confirmation input, and timeout, use
-[Park-before-close setup](../ROOF_SETUP.md#power-and-interlocks).
+[Park-before-close setup](../setup/roof.md#power-and-interlocks).
 
 ## Override scope
 
@@ -47,6 +47,6 @@ The roof recovery override bypasses the normal interlock, position, and timing
 checks, but not the refusal to open while safety auto-close reports unsafe.
 Stop clears the roof override. The AutoClose plugin maintains separate
 controls; their protocol is documented once in
-[AutoClose commands](COMMAND_REFERENCE.md#autoclose-plugin).
+[AutoClose commands](commands.md#autoclose-plugin).
 
-[Advanced topics](README.md) | [Setup guides](../README.md)
+[Documentation home](../README.md)

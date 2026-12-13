@@ -1,7 +1,7 @@
 # Sense Filtering Edge Cases and API
 
 For channel selection, active levels, debounce examples, and switch checks,
-use [Sense input setup](../SENSING_NOTES.md). This page covers sampling,
+use [Sense input setup](../setup/inputs.md). This page covers sampling,
 threshold boundaries, registration, and interrupt-context reads.
 
 ## Digital filtering
@@ -22,7 +22,7 @@ At startup, the initial level is high only when the sample exceeds threshold.
 Threshold/hysteresis use normalized 10-bit input values. Hysteresis is reduced
 if needed to keep both edges within 0-1023. Analog hysteresis does not add a
 time filter. For a worked configuration, see
-[Analog threshold setup](../SENSING_NOTES.md#analog-thresholds).
+[Analog threshold setup](../setup/inputs.md#analog-thresholds).
 
 ## Roof and dome considerations
 
@@ -32,7 +32,7 @@ hardware-timer interrupt; this is why compile-time validation rejects GpioEx
 roof limit assignments even for momentary drives or hidden roof panels.
 
 Dome home-search direction uses the current home-sense result. Search staging
-and failure handling are covered under [Homing refinement](DOME_CONTROL.md#homing-refinement).
+and failure handling are covered under [Homing refinement](dome-control.md#homing-refinement).
 
 ## Library behavior for extensions
 
@@ -52,4 +52,4 @@ dome input that cannot register causes dome initialization to fail.
 See [Sense.cpp](../../src/lib/sense/Sense.cpp) and
 [Sense.h](../../src/lib/sense/Sense.h) for the implementation.
 
-[Advanced topics](README.md) | [Setup guides](../README.md)
+[Documentation home](../README.md)

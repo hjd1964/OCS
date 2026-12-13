@@ -1,7 +1,7 @@
 # Advanced Controller Options
 
 For board selection, network credentials, clock setup, and first connection,
-use [Controller setup](../GETTING_STARTED.md). This page covers shared hardware
+use [Controller setup](../setup/controller.md). This page covers shared hardware
 resources, recovery policies, and software-client behavior.
 
 ## Shared PWM settings
@@ -10,7 +10,7 @@ On ESP32 3.x, PWM outputs share `ANALOG_WRITE_RANGE` (default `255`, 8-bit)
 and `ANALOG_WRITE_FREQUENCY` (default `1000` Hz). Set these in
 `Extended.config.h` when required. Servo PWM settings must match the shared
 range and frequency; a single pin cannot request independent settings.
-For the servo timing budget, see [Control-loop timing](SERVO_CONTROL.md#controller-speed-and-timing).
+For the servo timing budget, see [Control-loop timing](../../src/lib/axis/motor/servo/CONFIGURATION.md#controller-speed-and-timing).
 
 ## Ethernet connection recovery
 
@@ -33,7 +33,7 @@ controller stops responding.
 | Teensy internal RTC | Saved dates before 2022 are rejected, including the Teensy 4 core's January 1, 2019 default after RTC power loss. |
 
 For setting the clock and recovering from a battery failure, follow the
-[setup guide](../GETTING_STARTED.md#time-and-communications).
+[setup guide](../setup/controller.md#time-and-communications).
 
 GPS synchronization requires valid date, time, and position samples less than
 five seconds old. `GPS_MIN_WAIT_MINUTES` adds stabilization after a valid fix
@@ -59,7 +59,7 @@ without `ClientID` share ID 0. Once all slots are occupied, another client
 receives an error until a client disconnects or OCS restarts.
 
 Device UUIDs and their update procedure belong in
-[Controller setup](../GETTING_STARTED.md#enable-the-panels-you-will-use).
+[Controller setup](../setup/controller.md#enable-the-panels-you-will-use).
 
 ## Operation without the website
 
@@ -68,4 +68,4 @@ Setting all panel switches (`STAT`, `POWER`, `LIGHT`, `WEATHER`, `THERMOSTAT`,
 through relay, sensor, and axis assignments can still operate and accept
 commands. Alpaca remains available when `ASCOM_ALPACA_SERVER` is enabled.
 
-[Advanced topics](README.md) | [Setup guides](../README.md)
+[Documentation home](../README.md)

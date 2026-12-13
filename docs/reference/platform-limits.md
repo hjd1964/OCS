@@ -47,14 +47,14 @@ RP2350 when reused by an application supporting that many axes.
 On a failed hardware timer request, OnTask leaves the task in software. Its
 callbacks then depend on `tasks.yield()` and main-loop load. The software path
 uses `millis()` / `micros()` and rounds fractional us periods; it has no fixed
-interrupt deadline. See [OnTask](../src/lib/tasks/OnTask.h) for the scheduler API and
-[the timer selector](../src/lib/tasks/HAL_HWTIMERS.h) for backend selection.
+interrupt deadline. See [OnTask](../../src/lib/tasks/OnTask.h) for the scheduler API and
+[the timer selector](../../src/lib/tasks/HAL_HWTIMERS.h) for backend selection.
 
 ### Resource and core considerations
 
 - AVR and STM32 timer assignments can conflict with PWM and other libraries.
   The STM32 assignments vary by part; check
-  [the backend](../src/lib/tasks/HAL_STM32_HWTIMER.h) before sharing timers.
+  [the backend](../../src/lib/tasks/HAL_STM32_HWTIMER.h) before sharing timers.
 - Teensy uses `IntervalTimer` resources; other users of that API can exhaust
   them. ESP32 timer availability depends on the chip and other timer users.
 - The UNO R4 backend tries free GPT channels first, then PWM-reserved channels.
@@ -128,7 +128,7 @@ Timer resolution, STEP width, maximum callback rate, and angular slew speed
 are different quantities. Convert a physical pulse rate to angular speed
 using the motor's active microstep setting and the drive's reduction ratio.
 For servo motors, scheduler timing is only part of performance; see the
-[servo setup guide](SERVO_SETUP.md) for feedback, encoder, and PWM requirements.
+[servo setup guide](../setup/servo.md) for feedback, encoder, and PWM requirements.
 
 ## RP2040 / RP2350 PIO step/dir
 
@@ -236,13 +236,15 @@ physical performance; PIO still needs bench verification.
 
 ## Sources
 
-- [Platform HAL selector](../src/HAL/HAL.h) and the platform headers it includes
+- [Platform HAL selector](../../src/HAL/HAL.h) and the platform headers it includes
   define processor selection, goto reference periods, and pulse-width allowances.
-- [Timer backend selector](../src/lib/tasks/HAL_HWTIMERS.h) and
-  [OCS constants](../src/Constants.h) define timer support and enabled channels.
-- [Timer step/dir motor](../src/lib/axis/motor/stepDir/StepDir.cpp),
-  [PIO motor](../src/lib/axis/motor/stepDir/StepDirPio.cpp), and
-  [driver timing table](../src/lib/axis/motor/stepDir/StepDirDriver.cpp)
+- [Timer backend selector](../../src/lib/tasks/HAL_HWTIMERS.h) and
+  [OCS constants](../../src/Constants.h) define timer support and enabled channels.
+- [Timer step/dir motor](../../src/lib/axis/motor/stepDir/StepDir.cpp),
+  [PIO motor](../../src/lib/axis/motor/stepDir/StepDirPio.cpp), and
+  [driver timing table](../../src/lib/axis/motor/stepDir/StepDirDriver.cpp)
   define waveform generation and timing requirements.
-- [Dome motor selection](../src/observatory/dome/Dome.axis.cpp) selects the
-  configured backend; [dome setup](DOME_SETUP.md) describes OCS configuration.
+- [Dome motor selection](../../src/observatory/dome/Dome.axis.cpp) selects the
+  configured backend; [dome setup](../setup/dome.md) describes OCS configuration.
+
+[Speed and load checks](../setup/platform.md) | [Documentation home](../README.md)

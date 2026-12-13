@@ -36,4 +36,4 @@ can also include lighting controls. They are separate from board relay numbers.
 
 Requests need an ID made of digits within the configured switch list; missing or invalid IDs return an error without operating an output.
 
-[Advanced topics](README.md) | [Setup guides](../README.md)
+[Documentation home](../README.md)

@@ -1,52 +1,61 @@
-# OCS Setup Guides
+# Use and set up OCS
 
-Start with [Controller setup](GETTING_STARTED.md), then follow the guides for
-the equipment fitted to your observatory. Each guide covers what to connect,
-which settings to change, how to check the result, and what to do if it fails.
+OCS controls observatory power, lighting, weather monitoring, climate equipment,
+and a roof, shutter, or dome. Use its website or a configured computer client.
 
-## First installation
+## Use an installed controller
 
-1. Select your board, configure the network and clock, then upload OCS using
-   [Controller setup](GETTING_STARTED.md).
-2. Configure and check each device below. Use your board's actual channel
-   assignments; the numbers in examples are illustrative.
-3. Test manual controls, input indications, and Stop before enabling automatic
-   roof closing or other unattended actions.
-4. Restart the controller and check the settings you expect it to remember.
-   See [Saved settings and upgrades](NV_NOTES.md).
+1. [Connect and check the observatory](operate/startup.md).
+2. [Open, stop, and close a roof or shutter](operate/roof.md).
+3. If fitted, [move, home, and park the dome](operate/dome.md).
+4. Confirm closure and the required power states before leaving the observatory.
+
+For a problem, go directly to [Troubleshooting](maintain/troubleshoot.md).
+An already configured controller does not need a firmware upload to begin use.
+
+## Build, install, or update a controller
+
+1. [Identify the controller and its connections](hardware/README.md).
+2. [Configure and upload OCS](setup/controller.md), or
+   [back up an existing installation before updating](maintain/settings.md).
+3. Configure each fitted device using the guides below. Channel numbers in
+   examples are illustrative; use your board's actual assignments.
+4. Test manual controls, input indications, interlocks, and Stop before enabling
+   automatic closing or other unattended actions.
+5. Restart the controller and check the settings you expect it to remember.
 
 ## Set up your equipment
 
 | What you want to do | Guide |
 | --- | --- |
-| Display mains, supply, and battery readings | [Status monitoring](STATUS_SETUP.md) |
-| Switch equipment power | [Power devices](POWER_SETUP.md) |
-| Control room lights or an LED strip | [Lighting](LIGHTING_SETUP.md) |
-| Read weather sensors and choose safe observing conditions | [Weather sensors](WEATHER_SETUP.md) |
-| Control heating, cooling, or a dehumidifier | [Thermostat](THERMOSTAT_SETUP.md) |
-| Operate a roof or relay-driven shutter | [Roof and shutter](ROOF_SETUP.md) |
-| Rotate and position a dome | [Dome](DOME_SETUP.md) |
-| Set up a DC motor with encoder feedback | [Servo and DC motors](SERVO_SETUP.md) |
+| Display mains, supply, and battery readings | [Status monitoring](setup/status.md) |
+| Switch equipment power | [Power devices](setup/power.md) |
+| Control room lights or an LED strip | [Lighting](setup/lighting.md) |
+| Read weather sensors and choose safe observing conditions | [Weather sensors](setup/weather.md) |
+| Control heating, cooling, or a dehumidifier | [Thermostat](setup/thermostat.md) |
+| Configure a roof or relay-driven shutter | [Roof and shutter setup](setup/roof.md) |
+| Configure dome motors, scale, and limits | [Dome setup](setup/dome.md) |
+| Set up a DC motor with encoder feedback | [Servo and DC motors](setup/servo.md) |
 
-## Connections and calibration
+## Connections, calibration, and maintenance
 
 | Task | Guide |
 | --- | --- |
-| Connect and check a switch or interlock | [Sense inputs](SENSING_NOTES.md) |
-| Connect a computer, mount, GPS, or encoder bridge | [Serial connections](SERIAL_NOTES.md) |
-| Calibrate a voltage, current, or analog sensor reading | [Analog measurements](ANALOG_NOTES.md) |
-| Compare platform timers, resolution, and PIO motor support | [Platform notes](PLATFORM_NOTES.md) |
-| Install a W5500-EVB-Pico controller | [W5500-EVB-Pico setup](W5500_EVB_PICO.md) |
-| Check standalone or SPI motor-driver connections | [Stepper driver wiring reference](reference/STEPPER_DRIVER_WIRING.md) |
-| Back up, upgrade, or reset the controller | [Saved settings](NV_NOTES.md) |
+| Connect a computer, mount, GPS, or encoder bridge | [Connections](setup/connections.md) |
+| Connect and check a switch or interlock | [Sense inputs](setup/inputs.md) |
+| Calibrate voltage, current, or analog sensor readings | [Analog measurements](setup/analog.md) |
+| Choose and check a reliable movement speed | [Motor timing and load checks](setup/platform.md) |
+| Install a W5500-EVB-Pico controller | [Board guide](hardware/w5500-evb-pico/README.md) |
+| Check standalone or SPI motor-driver connections | [Stepper driver wiring](../src/lib/axis/motor/stepDir/WIRING.md) |
+| Back up, upgrade, or reset the controller | [Saved settings](maintain/settings.md) |
 
-Settings shown in the guides are in [Config.h](../Config.h) unless stated
+Settings shown in the setup guides are in [Config.h](../Config.h) unless stated
 otherwise. Additional options are in [Extended.config.h](../Extended.config.h).
 Rebuild and upload after editing either file.
 
-## Advanced topics
+## Find a technical detail
 
-The setup guides link directly to advanced options where they apply, including
-roof PWM, custom serial ports, servo calibration, and motion diagnostics.
-Browse the [advanced topics index](reference/README.md) for those topics,
-integration details, and command tables.
+[Application and command reference](reference/README.md) covers OCS behavior,
+integration details, and protocol tables. [Library documentation](../src/lib/README.md)
+covers shared drivers, algorithms, timing, and storage internals. Library code
+shared with OnStepX can provide features that OCS does not expose.

@@ -1,17 +1,17 @@
-# Dome Setup and Operation
+# Dome Setup
 
 Use this guide for azimuth rotation and an optional altitude axis. A
-relay-operated shutter is configured separately in [Roof/shutter setup](ROOF_SETUP.md).
+relay-operated shutter is configured separately in [Roof/shutter setup](roof.md).
 
 ## Select the axes and drivers
 
-In the **Dome Control Panel** section of [Config.h](../Config.h), set `DOME ON`
+In the **Dome Control Panel** section of [Config.h](../../Config.h), set `DOME ON`
 and choose `AXIS1_DRIVER_MODEL` for azimuth. Leave `AXIS2_DRIVER_MODEL OFF`
 for an azimuth-only dome.
 
 OCS supports standalone step/direction drivers, TMC2240 over SPI, and DC servo
 drivers `SERVO_PE`/`SERVO_EE`. For a DC drive, follow
-[Servo setup](SERVO_SETUP.md) before making normal dome moves.
+[Servo setup](servo.md) before making normal dome moves.
 
 | Setting | What to enter for each fitted axis |
 | --- | --- |
@@ -38,15 +38,15 @@ or more than the two dome axes; existing OCS driver choices still apply.
 STEP must be a native GPIO below 32. PIO uses two state machines per motor
 and does not consume the watchdog or relay hardware-timer channels. Other
 libraries can reduce the available PIO resources. See
-[Platform notes](PLATFORM_NOTES.md) for capacity, pulse timing, and faults.
+[Platform notes](../reference/platform-limits.md) for capacity, pulse timing, and faults.
 The native regression checks run with `python tests/stepDir/check_pio.py` on
 Windows with MSVC and the Windows SDK installed.
 
 ## Stepper connections and current
 
-Use [Stepper driver wiring](reference/STEPPER_DRIVER_WIRING.md) for STEP/DIR,
+Use [Stepper driver wiring](../../src/lib/axis/motor/stepDir/WIRING.md) for STEP/DIR,
 enable, standalone mode pins, SPI, and fault connections. Its
-[implementation comparison](reference/STEPPER_DRIVER_WIRING.md#legacy-or-tmcstepper-implementation)
+[native implementation notes](../../src/lib/axis/motor/stepDir/WIRING.md#native-tmc-implementation)
 also explains which shared-library driver choices OCS exposes. Set a standalone
 driver's current using its module controls.
 
@@ -59,7 +59,7 @@ module, supply, and cooling limits before increasing current or speed.
 
 Select TMC2240 microsteps as a power of two from 1 to 256 and use that value
 in the scale calculation below. SPI readback and IREF requirements are in
-the [wiring reference](reference/STEPPER_DRIVER_WIRING.md#spi-wiring-and-tmc2240-exceptions).
+the [wiring reference](../../src/lib/axis/motor/stepDir/WIRING.md#spi-wiring-and-tmc2240-current-reference).
 
 ## Set the position scale
 
@@ -75,7 +75,7 @@ steps per degree = full steps per motor revolution
 A 200-step motor at 16 microsteps with 180 motor revolutions per dome revolution
 gives 1600 steps per degree. Include every gear, belt, and wheel ratio.
 For a DC servo, use decoded encoder counts per degree instead; see
-[Servo setup](SERVO_SETUP.md#set-the-position-scale-and-output-limits).
+[Servo setup](servo.md#set-the-position-scale-and-output-limits).
 
 After uploading, compare a short move with the physical angle traveled. Correct
 the scale before making larger moves.
@@ -91,7 +91,7 @@ angular target. Set `AXIS2_LIMIT_MIN`/`AXIS2_LIMIT_MAX` for a fitted altitude ax
 Configure home and limit switch pins and their active levels.
 `AXISn_SENSE_HOME`, `AXISn_SENSE_LIMIT_MIN`, and `AXISn_SENSE_LIMIT_MAX` take
 `HIGH`/`LOW` trigger settings, not numbered Sense channels. See
-[Sense input setup](SENSING_NOTES.md) for polarity and debounce examples.
+[Sense input setup](inputs.md) for polarity and debounce examples.
 Verify each switch both active and inactive before a search.
 
 Choose the reference procedure that matches your installation:
@@ -118,42 +118,10 @@ stopped axes.
 If the dome reports **Failed initialization!**, correct the configuration or
 hardware fault and restart. Reset Home does not clear initialization failures.
 
-## Save and use a park position
+## Continue with normal operation
 
-1. Establish a reliable physical position reference.
-2. Move to the position where you want the dome to rest and wait for it to stop.
-3. Choose Set Park to save that destination.
-4. Choose Park and wait for a successful parked indication before powering down.
-5. Keep the mechanism at that physical position while power is off. After a
-   normal parked restart, use Unpark to resume operation.
+After movement, limits, and shutter-lock checks pass, follow
+[Dome operation](../operate/dome.md) to move, sync, establish a reference,
+save a park position, and recover from home or park failures.
 
-Set Park only saves a destination. Command acceptance or stopped motors alone
-do not prove that parking succeeded. After independent movement, a settings
-reset, or a failed park, reestablish the physical reference before relying on it.
-
-## Everyday operation and recovery
-
-Unpark before moving. Enter a decimal azimuth from 0 to 360 degrees and, when
-fitted, an altitude from 0 to 90 degrees. Choose Goto to move. Wait for a home
-search or parking operation to finish, or use Stop to cancel it before starting
-another operation.
-
-Sync assigns the target azimuth to the present position without moving it.
-Use it only when the dome is stopped and unparked and you know its true bearing.
-It does not change the altitude reference.
-
-| Indication or problem | What to check or do |
-| --- | --- |
-| **Failed initialization!** | Check assigned pins, enabled home/limit inputs, driver/encoder wiring, and startup diagnostics; correct the cause and restart. |
-| **Home failed** | Check the switch state, search direction, search distance/time, limits, and motor faults. Resolve the cause before searching again. |
-| **Park failed** | If every enabled axis has a home switch, run Home successfully. Otherwise place the stopped dome at physical home and choose Reset Home. Then save a new park position. |
-| Movement is refused | Check parked state, shutter-open indication, limits, and whether another operation is still active. |
-| The reported angle disagrees with the dome | Check scale and direction, then reestablish the physical reference. |
-
-For advanced diagnostics, see [Homing refinement](reference/DOME_CONTROL.md#homing-refinement),
-[Coordinated motion failures](reference/DOME_CONTROL.md#coordinated-motion-and-faults),
-and [Park restoration](reference/DOME_CONTROL.md#park-restoration-and-backlash).
-For command control, see
-[Commands](reference/COMMAND_REFERENCE.md#dome).
-
-[All setup guides](README.md)
+[Documentation home](../README.md)

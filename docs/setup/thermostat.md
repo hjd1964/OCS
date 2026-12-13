@@ -2,7 +2,7 @@
 
 OCS can switch heating, cooling/ventilation, and a dehumidifier using an indoor
 sensor. Configure the **Thermostat Panel** and **Thermostat Sensors** sections
-of [Config.h](../Config.h).
+of [Config.h](../../Config.h).
 
 ## Assign the outputs and indoor sensor
 
@@ -19,17 +19,17 @@ Set `THERMOSTAT ON`, then assign the relay channels used by `HEAT_RELAY`,
 | `THERMOSTAT_SENSOR_TH_SI7021` | Si7021/HTU21D temperature and humidity. | Native driver at fixed I2C address `0x40`. |
 | `THERMOSTAT_SENSOR_T_ANALOG` | Temperature only. | Analog channel 1-16 and `THERMOSTAT_SENSOR_T_ANALOG2DEGC(x)`. |
 
-BME280 support uses the [built-in shared driver](../src/lib/environment/bme280/README.md)
+BME280 support uses the [built-in shared driver](../../src/lib/environment/bme280/README.md)
 and does not require the Adafruit BME280 library.
-BMP280 also uses a [built-in shared driver](../src/lib/environment/bmp280/README.md)
+BMP280 also uses a [built-in shared driver](../../src/lib/environment/bmp280/README.md)
 and no longer requires the Adafruit BMP280 library. Both sensors sleep between
 forced measurements to limit self-heating.
 
-BMP085/BMP180 now also uses a [built-in driver](../src/lib/environment/bmp085/README.md),
+BMP085/BMP180 now also uses a [built-in driver](../../src/lib/environment/bmp085/README.md),
 with single-shot conversions and standby between polls. The Adafruit BMP085
 library is no longer required.
 
-Si7021/HTU21D now uses a [built-in driver](../src/lib/environment/si7021/README.md)
+Si7021/HTU21D now uses a [built-in driver](../../src/lib/environment/si7021/README.md)
 with CRC checks, heater disabled and separate timestamps for temperature and
 humidity. Two such sensors need separate buses because both have fixed address
 `0x40`; select them with `WEATHER_SENSOR_TH_SI7021_WIRE` and
@@ -55,7 +55,7 @@ When upgrading a Teensy 3.5/3.6 installation, check the sensor's bus connection.
 
 For DHT sensors, choose a Sense input that exists on your controller.
 An unavailable input prevents that sensor from starting.
-DHT11, DHT21 and DHT22 use a [built-in driver](../src/lib/environment/dht/README.md);
+DHT11, DHT21 and DHT22 use a [built-in driver](../../src/lib/environment/dht/README.md);
 the external DHT library is no longer needed. Allow two seconds after startup
 before the first reading. Two physical DHT sensors need separate Sense inputs.
 Reception uses edge interrupts where available, with a polling fallback bounded
@@ -85,7 +85,7 @@ Keep the heating setpoint below the cooling setpoint. Temperature settings
 cover 0-40 degrees C (32-104 degrees F), with zero reserved for OFF in either
 display mode. Humidity accepts 0-80%, with zero for OFF. Invalid entries keep
 the previous setting. The website displays whole-degree/whole-percent values;
-[precision and command details](reference/EQUIPMENT.md#thermostat-setpoint-precision)
+[precision and command details](../reference/equipment-api.md#thermostat-setpoint-precision)
 are in the technical reference.
 
 Dehumidifying turns on above its setpoint and stays on until humidity falls
@@ -117,6 +117,6 @@ Read `:GT#` or the website's indoor readings and compare with a known value.
 Use `:GH#`, `:GV#`, and `:GD#` to check saved setpoints. Verify output channel
 assignments and allow for the five-minute control interval when checking a
 setpoint change. After a storage reset, restore the desired setpoints; they
-start at zero. See [Saved settings](NV_NOTES.md).
+start at zero. See [Saved settings](../maintain/settings.md).
 
-[All setup guides](README.md)
+[Documentation home](../README.md)

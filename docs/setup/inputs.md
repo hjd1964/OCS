@@ -16,13 +16,13 @@ at compile time. Avoid assigning one physical input to unrelated functions.
 Dome settings work differently: `AXISn_SENSE_HOME`, `AXISn_SENSE_LIMIT_MIN`,
 and `AXISn_SENSE_LIMIT_MAX` take an active level such as `LOW`, rather than a
 channel number. Their pins are selected separately. Check those assignments
-in the [dome guide](DOME_SETUP.md#limits-and-position-reference).
+in the [dome guide](dome.md#limits-and-position-reference).
 
 ## Set the active level
 
 The usual Sense input defaults are `INPUT_PULLUP` and active `LOW`. For a
 switch on Sense 2 that closes to ground, the following settings in
-[Extended.config.h](../Extended.config.h) add a short debounce delay:
+[Extended.config.h](../../Extended.config.h) add a short debounce delay:
 
 ```cpp
 #define SENSE2_INIT INPUT_PULLUP
@@ -60,7 +60,7 @@ scale, independent of the controller's ADC resolution. For example:
 This becomes active at a reading of 532 or more and inactive at 492 or less.
 Between those levels it keeps its previous state. Here `HYST(20)` is a margin
 in input counts, not milliseconds. Choose `LOW` instead if the lower reading
-should be active. See [Analog measurements](ANALOG_NOTES.md) to check input levels.
+should be active. See [Analog measurements](analog.md) to check input levels.
 
 ## Check the result before using it
 
@@ -79,8 +79,8 @@ should be active. See [Analog measurements](ANALOG_NOTES.md) to check input leve
 | A limit reacts too late | Filtering delay, movement speed, and switch placement. |
 | Dome initialization fails | Enabled home/limit settings and their assigned pins. |
 
-For startup/sampling edge cases, see [Digital filtering](reference/SENSING.md#digital-filtering)
-and [Analog boundaries](reference/SENSING.md#analog-thresholds). Extensions
-using Sense directly should follow the [Sense API](reference/SENSING.md#library-behavior-for-extensions).
+For startup/sampling edge cases, see [Digital filtering](../reference/input-output.md#digital-filtering)
+and [Analog boundaries](../reference/input-output.md#analog-thresholds). Extensions
+using Sense directly should follow the [Sense API](../reference/input-output.md#library-behavior-for-extensions).
 
-[All setup guides](README.md)
+[Documentation home](../README.md)

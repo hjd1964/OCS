@@ -2,7 +2,7 @@
 
 Use this guide when connecting a computer, telescope mount, GPS receiver, or
 serial encoder bridge. Normal website control only needs the network connection
-in [Controller setup](GETTING_STARTED.md).
+in [Controller setup](controller.md).
 
 ## Plan the ports before wiring
 
@@ -12,7 +12,7 @@ UART. A port name such as `Serial1` has board-specific pins; check your pinmap.
 
 For example, enabling command B on OCS3/OCS4 uses `Serial1`. That port is then
 unavailable for a separate GPS or mount connection. Detailed board mappings
-and optional USB ports are in the [port mapping details](reference/SERIAL.md#board-mappings-and-extra-usb-ports).
+and optional USB ports are in the [port mapping details](../reference/transports.md#board-mappings-and-extra-usb-ports).
 
 For a UART connection, match the signal voltage and baud rate, connect device
 TX to controller RX, and connect signal grounds. Connect controller TX to
@@ -30,7 +30,7 @@ than providing another TTL UART on GPIO pins.
 4. Confirm a firmware-version reply ending in `#` before sending equipment
    commands. Keep debug output on a separate port when enabled.
 
-The full command list is in [Commands](reference/COMMAND_REFERENCE.md).
+The full command list is in [Commands](../reference/commands.md).
 
 ## Connect a mount for park-before-close
 
@@ -42,7 +42,7 @@ For a network connection, set `SERIAL_ONSTEP NETWORK_STATION` and configure
 `STA_NAME`/`STA_TARGET` in `Extended.config.h` for the mount's hostname/address.
 This connection does not consume a local UART.
 
-Follow [Roof/shutter setup](ROOF_SETUP.md#power-and-interlocks) to enable
+Follow [Roof/shutter setup](roof.md#power-and-interlocks) to enable
 parking and check that OCS receives a parked indication. Test the complete
 park-before-close sequence before relying on it automatically.
 
@@ -62,7 +62,7 @@ park-before-close sequence before relying on it automatically.
 
 Keep that port reserved for GPS after synchronization; OCS uses it again for
 later acquisition. Retry timing and acquisition limits are in the
-[clock reference](reference/CONTROLLER.md#clock-validation-and-acquisition).
+[clock reference](../reference/controller-services.md#clock-validation-and-acquisition).
 
 ## Connect an encoder bridge
 
@@ -72,7 +72,7 @@ dedicated hardware port with `SERIAL_ENCODER`. Set `SERIAL_ENCODER_BAUD` in
 
 Confirm valid encoder counts, scale, and direction before increasing servo
 power. Missing or invalid replies are encoder faults. Continue with
-[Servo setup](SERVO_SETUP.md).
+[Servo setup](servo.md).
 
 ## If communication fails
 
@@ -84,7 +84,7 @@ power. Missing or invalid replies are encoder faults. Continue with
 | A bridge reports encoder faults | Dedicated port, baud, valid replies, and bridge power. |
 | A port works on one board only | Pinmap assignment and the core's available UART/USB ports. |
 
-For custom configurations, see [Created UART objects](reference/SERIAL.md#created-hardware-serial-objects)
-and [Software serial/feedback latency](reference/SERIAL.md#software-serial-and-feedback-latency).
+For custom configurations, see [Created UART objects](../reference/transports.md#created-hardware-serial-objects)
+and [Software serial/feedback latency](../reference/transports.md#software-serial-and-feedback-latency).
 
-[All setup guides](README.md)
+[Documentation home](../README.md)

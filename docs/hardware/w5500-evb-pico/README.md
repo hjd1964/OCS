@@ -44,7 +44,7 @@ for this wiring. Do not assign those pins to other equipment. See
 ## Saved settings and optional storage
 
 The default is 4 KB of flash-backed EEPROM with delayed commits; no external
-EEPROM is required. See [Saved settings](NV_NOTES.md#pico-flash-eeprom).
+EEPROM is required. See [Saved settings](../../maintain/settings.md#pico-flash-eeprom).
 An external EEPROM or FRAM can still be selected with `NV_DRIVER`.
 
 No SD card is fitted. Weather history/charts that require file storage need an
@@ -55,6 +55,6 @@ chip select (`SDCARD_CS_PIN 22` in `Extended.config.h`).
 
 Check relay outputs, input indications, and movement with normal network and sensor activity before increasing dome speed. Assign dome axis pins explicitly: the generic defaults refer to relay channels that are absent from this eight-output pinmap.
 
-Allow saved settings time to commit before removing power. For timer allocation and flash-related timing limits, see the [RP2040 reference](reference/ONTASK.md#rp2040).
+Allow saved settings time to commit before removing power. For timer allocation and flash-related timing limits, see the [RP2040 reference](../../../src/lib/tasks/BACKENDS.md#rp2040).
 
-[All setup guides](README.md)
+[Documentation home](../../README.md)

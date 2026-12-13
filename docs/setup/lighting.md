@@ -2,7 +2,7 @@
 
 OCS controls warm-room and observing-room lights separately, with optional
 outside lighting and an addressable LED strip. Configure the **Lighting Panel**
-section of [Config.h](../Config.h).
+section of [Config.h](../../Config.h).
 
 ## Relay-controlled lights
 
@@ -50,6 +50,6 @@ that room mode. Turning a color off only affects the room if that color is activ
 
 Check each room independently and confirm the outside light's assignment.
 Commands `:GLW#` and `:GLO#` read room modes; `:SLW,RED#` and `:SLO,OFF#`
-are example changes. See [Commands](reference/COMMAND_REFERENCE.md).
+are example changes. See [Commands](../reference/commands.md).
 
-[All setup guides](README.md)
+[Documentation home](../README.md)

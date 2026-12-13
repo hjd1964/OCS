@@ -1,7 +1,8 @@
 # Dome Homing and Motion Failure Handling
 
-Physical reference setup, limit selection, normal Goto/Sync use, and parking
-procedures are in [Dome setup](../DOME_SETUP.md). This page covers coordinated
+Physical reference setup and limit selection are in [Dome setup](../setup/dome.md).
+Normal Goto/Sync use and parking are in [Dome operation](../operate/dome.md).
+This page covers coordinated
 motion, search refinement, and how OCS decides whether an operation completed.
 
 ## Coordinated motion and faults
@@ -28,7 +29,7 @@ have their own time limit. Motion errors and motor faults still abort homing.
 During recovery from Park failed, every enabled axis must have a home switch.
 The failure is cleared only after all searches succeed. A failed or cancelled
 search leaves Park failed in place. The manual recovery procedure for other
-installations is in [Dome recovery](../DOME_SETUP.md#everyday-operation-and-recovery).
+installations is in [Dome recovery](../operate/dome.md#everyday-operation-and-recovery).
 
 ## Park restoration and backlash
 
@@ -50,6 +51,6 @@ Command status and Alpaca AtHome compare position with the configured home,
 allowing for step rounding. Home is reported only after movement has stopped
 and no home search is pending; an idle motor alone is not an AtHome indication.
 
-For command framing and result codes, use [Dome commands](COMMAND_REFERENCE.md#dome).
+For command framing and result codes, use [Dome commands](commands.md#dome).
 
-[Advanced topics](README.md) | [Setup guides](../README.md)
+[Documentation home](../README.md)

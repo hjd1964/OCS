@@ -2,7 +2,8 @@
 
 Use this guide for a dome driven by a DC motor with encoder feedback. This
 is different from a hobby servo controlled by position pulses. Complete the
-[Dome setup](DOME_SETUP.md) steps for limits, home, and park as well.
+[Dome setup](dome.md) steps for limits and position reference, then use
+[Dome operation](../operate/dome.md) for home and park.
 
 ## Choose the motor interface
 
@@ -39,7 +40,7 @@ on PH2; EE needs PWM on both outputs. Check `AXISn_SERVO_PH1_STATE` and
 `LOW`. Use native MCU pins for motor PWM and encoder signals.
 
 For a serial encoder bridge, select `SERIAL_BRIDGE` and follow
-[Serial connections](SERIAL_NOTES.md#connect-an-encoder-bridge). Match
+[Serial connections](connections.md#connect-an-encoder-bridge). Match
 `AXISn_ENCODER` to the fitted encoder: `AB`, `CW_CCW`, `PULSE_DIR`,
 `PULSE_ONLY`, `AS37_H39B_B`, or `SERIAL_BRIDGE`. `VIRTUAL` is for simulation.
 `PULSE_ONLY` infers direction and cannot independently detect back-driving.
@@ -108,17 +109,18 @@ stops, stable holding, and home/limit operation. Repeat with the expected load,
 both axes if fitted, and normal network and sensor activity. Stop and resolve
 motor faults or unstable motion before continuing.
 
-Continue with [Dome setup](DOME_SETUP.md#limits-and-position-reference) to
-establish the physical reference and save a park position.
+Continue with [Dome setup](dome.md#limits-and-position-reference) to
+establish the physical reference, then
+[save a park position](../operate/dome.md#save-and-use-a-park-position).
 
 ## Advanced tuning
 
 Continue with the advanced topic you need:
 
-- [Automatic breakaway and holding calibration](reference/SERVO_CONTROL.md#calibrate-one-dc-servo).
-- [Position filters and encoder origin](reference/SERVO_CONTROL.md#position-filters-and-encoder-origin).
-- [Optional inner velocity PI loop](reference/SERVO_CONTROL.md#enable-the-optional-dc-velocity-loop), including runtime tuning limitations.
-- [Encoder velocity estimation](reference/SERVO_ESTIMATOR.md).
-- [Control-loop timing](reference/SERVO_CONTROL.md#controller-speed-and-timing) and [encoder/PWM budgets](reference/SERVO_CONTROL.md#budget-encoder-throughput-and-pwm-resolution).
+- [Automatic breakaway and holding calibration](../../src/lib/axis/motor/servo/CONFIGURATION.md#calibrate-one-dc-servo).
+- [Position filters and encoder origin](../../src/lib/axis/motor/servo/CONFIGURATION.md#position-filters-and-encoder-origin).
+- [Optional inner velocity PI loop](../../src/lib/axis/motor/servo/CONFIGURATION.md#enable-the-optional-dc-velocity-loop), including runtime tuning limitations.
+- [Encoder velocity estimation](../../src/lib/encoder/VELOCITY.md).
+- [Control-loop timing](../../src/lib/axis/motor/servo/CONFIGURATION.md#controller-speed-and-timing) and [encoder/PWM budgets](../../src/lib/axis/motor/servo/CONFIGURATION.md#budget-encoder-throughput-and-pwm-resolution).
 
-[All setup guides](README.md)
+[Documentation home](../README.md)

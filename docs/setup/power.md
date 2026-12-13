@@ -2,7 +2,7 @@
 
 The power panel provides named on/off controls for up to six devices.
 Each device uses a controller relay channel. Configure the **Power Panel**
-section of [Config.h](../Config.h).
+section of [Config.h](../../Config.h).
 
 ## Add a device
 
@@ -25,7 +25,7 @@ truncate longer names to the first 39 characters.
 With memory enabled, restart restores the device's saved on or off state.
 A device saved as on can turn back on automatically. With memory disabled,
 startup follows the board's configured relay default. The storage upgrade clears
-remembered states; see [Saved settings](NV_NOTES.md).
+remembered states; see [Saved settings](../maintain/settings.md).
 
 ## Use and check the controls
 
@@ -34,6 +34,6 @@ Device numbers identify named equipment; relay numbers identify board
 channels. Avoid assigning an equipment power control to a relay already used
 for roof motion, lighting, or thermostat control.
 
-Restart OCS and check the expected remembered states before leaving equipment unattended. Use the [command reference](reference/COMMAND_REFERENCE.md#relays-and-power) for direct relay, timed-output, or power-level control. Memory behavior and Alpaca switch numbering are in the [equipment reference](reference/EQUIPMENT.md#power-memory-and-alpaca-switch-numbering).
+Restart OCS and check the expected remembered states before leaving equipment unattended. Use the [command reference](../reference/commands.md#relays-and-power) for direct relay, timed-output, or power-level control. Memory behavior and Alpaca switch numbering are in the [equipment reference](../reference/equipment-api.md#power-memory-and-alpaca-switch-numbering).
 
-[All setup guides](README.md)
+[Documentation home](../README.md)

@@ -1,7 +1,7 @@
 # Saved Settings and Upgrades
 
-Keep copies of [Config.h](../Config.h) and
-[Extended.config.h](../Extended.config.h), and record any operating settings
+Keep copies of [Config.h](../../Config.h) and
+[Extended.config.h](../../Extended.config.h), and record any operating settings
 you change on the website. Uploading firmware does not necessarily replace
 saved settings with the defaults in those files.
 
@@ -20,10 +20,12 @@ saved settings with the defaults in those files.
 1. Stop movement and record the network settings, thermostat setpoints, power
    states, and any home/park settings you need to restore.
 2. Save both configuration files before replacing or editing the firmware.
-3. Upload and reconnect to the controller. If its address changed, check the
+3. Follow [Controller setup](../setup/controller.md) to upload and reconnect.
+   If its address changed, check the
    configured network defaults and the upgrade notes below.
 4. Check sensor values and physical roof/dome position before enabling
-   automatic operation. Restore any settings cleared by the update.
+   automatic operation. Restore any settings cleared by the update and complete
+   the [startup checks](../operate/startup.md).
 
 ## Upgrading from the previous storage format
 
@@ -47,7 +49,7 @@ settings normally.
 When upgrading from the earlier combined dome settings, park position, park
 state, and backlash return to defaults. Other controller settings are unaffected
 by this dome-only change. Reestablish the physical reference and save the
-required park position before using Park; see [Dome setup](DOME_SETUP.md#limits-and-position-reference).
+required park position before using Park; see [Dome operation](../operate/dome.md).
 
 ## Pico flash EEPROM
 
@@ -55,8 +57,8 @@ Arduino-Pico builds use 4 KB of internal flash-backed settings by default; no
 external EEPROM is needed. Allow at least the default five-second save delay
 before removing power after a change. Changing storage backends does not copy
 settings between them. Detailed core and commit behavior is in the
-[backend selection](reference/STORAGE.md#backend-overrides) and
-[flash commit timing](reference/STORAGE.md#delayed-and-immediate-commits).
+[backend selection](../../src/lib/nv/README.md#backend-selection) and
+[flash commit timing](../../src/lib/nv/README.md#delayed-commit-and-busy-gate).
 
 ## Deliberately reset settings
 
@@ -70,4 +72,4 @@ Leaving `NV_WIPE ON` resets settings at every startup. If settings unexpectedly
 disappear, check this option. A reported storage error needs its cause resolved
 before you rely on settings being retained.
 
-[All setup guides](README.md)
+[Documentation home](../README.md)

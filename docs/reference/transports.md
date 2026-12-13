@@ -1,6 +1,6 @@
 # Advanced Serial Port Mapping
 
-Use [Serial connection setup](../SERIAL_NOTES.md) for wiring, baud rates, and
+Use [Serial connection setup](../setup/connections.md) for wiring, baud rates, and
 connecting a computer, mount, GPS, or encoder bridge. This page covers board
 mappings and custom transports.
 
@@ -30,7 +30,7 @@ named hardware UART on every board.
 
 ESP32 custom GPS routing uses an available named hardware port and both
 `SERIAL_GPS_RX` and `SERIAL_GPS_TX`; the practical steps are in
-[GPS setup](../SERIAL_NOTES.md#connect-a-gps-receiver).
+[GPS setup](../setup/connections.md#connect-a-gps-receiver).
 
 ## Software serial and feedback latency
 
@@ -40,7 +40,7 @@ on a software-serial configuration.
 
 For encoder feedback, include transaction time, read cadence, and library
 blocking in the control-loop budget. UART baud alone does not establish a
-usable encoder sample rate. See [Encoder throughput](SERVO_CONTROL.md#budget-encoder-throughput-and-pwm-resolution)
-and [sampled velocity estimation](SERVO_ESTIMATOR.md#identify-where-the-timing-comes-from).
+usable encoder sample rate. See [Encoder throughput](../../src/lib/axis/motor/servo/CONFIGURATION.md#budget-encoder-throughput-and-pwm-resolution)
+and [sampled velocity estimation](../../src/lib/encoder/VELOCITY.md#identify-where-the-timing-comes-from).
 
-[Advanced topics](README.md) | [Setup guides](../README.md)
+[Documentation home](../README.md)

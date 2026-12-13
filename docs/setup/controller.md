@@ -5,7 +5,8 @@ page. You will then configure the equipment connected to your board.
 
 ## Select your board
 
-Open the project in the Arduino IDE and edit [Config.h](../Config.h). Set
+Identify your controller using the [hardware index](../hardware/README.md).
+Open `OCS.ino` in the Arduino IDE and edit [Config.h](../../Config.h). Set
 `PINMAP` to match your controller:
 
 | Controller | `PINMAP` |
@@ -17,9 +18,9 @@ Open the project in the Arduino IDE and edit [Config.h](../Config.h). Set
 | OCS ESP32-S2 DevKitM-1 | `OCS_ESP2` |
 | WIZnet W5500-EVB-Pico (RP2040) | `W5500_EVB_PICO` |
 
-`OFF` leaves the board unselected. Follow [Pico setup](W5500_EVB_PICO.md) if
+`OFF` leaves the board unselected. Follow [Pico setup](../hardware/w5500-evb-pico/README.md) if
 using that board. For ESP32, the documented core choices are 2.0.17 or 3.3.12;
-see [shared PWM settings](reference/CONTROLLER.md#shared-pwm-settings)
+see [shared PWM settings](../reference/controller-services.md#shared-pwm-settings)
 if you need to change PWM range or frequency.
 
 Relay, Sense, and Analog assignments in OCS select numbered board channels.
@@ -27,7 +28,7 @@ Use the board's connector labels and wiring information when assigning them.
 
 ## Connect to your network
 
-Edit the network options in [Extended.config.h](../Extended.config.h):
+Edit the network options in [Extended.config.h](../../Extended.config.h):
 
 | Connection | What to set |
 | --- | --- |
@@ -41,7 +42,7 @@ connect Ethernet or join the configured WiFi network and open the controller's
 IP address in a browser. Allow Ethernet time to obtain its address.
 
 If an updated controller keeps its old address, check
-[Saved settings](NV_NOTES.md) before changing more network options.
+[Saved settings](../maintain/settings.md) before changing more network options.
 
 ## Time and communications
 
@@ -50,7 +51,7 @@ Choose `TIME_LOCATION_SOURCE` in `Config.h`:
 | Time source | Setup |
 | --- | --- |
 | Network time (`NTP`) | Set `TIME_NTP_IP` to the time server used by your installation. |
-| GPS (`GPS`) | Follow [GPS connection setup](SERIAL_NOTES.md#connect-a-gps-receiver). |
+| GPS (`GPS`) | Follow [GPS connection setup](connections.md#connect-a-gps-receiver). |
 | Battery-backed clock | Select the supported RTC fitted to your controller. Check its battery and saved UTC time. |
 
 Set `TIME_ZONE` for your site and choose `TIME_DISPLAY`. `STD` displays local
@@ -59,20 +60,20 @@ automatic. Confirm the displayed date and time after startup, especially before
 enabling scheduled roof closing.
 
 If an RTC reports a time-source error, check its battery and set UTC using the
-[set-time command](reference/COMMAND_REFERENCE.md#controller-and-inputs).
+[set-time command](../reference/commands.md#controller-and-inputs).
 A GPS receiver needs a clear sky view and time to obtain a valid fix; allow
 for the default two-minute stabilization wait. Clock retry and validation
-details are in the [controller reference](reference/CONTROLLER.md#clock-validation-and-acquisition).
+details are in the [controller reference](../reference/controller-services.md#clock-validation-and-acquisition).
 
 Normal browser use does not require another serial connection. If you need a
 computer command port or a mount connection for park-before-close, follow
-[Serial connections](SERIAL_NOTES.md).
+[Serial connections](connections.md).
 
 ## Enable the panels you will use
 
 Set the corresponding options in `Config.h` to `ON`: `STAT`, `POWER`, `LIGHT`,
 `WEATHER`, `THERMOSTAT`, `ROOF`, and/or `DOME`. Assign the actual equipment using
-the [setup guides](README.md#set-up-your-equipment). Leave unused assignments
+the [setup guides](../README.md#set-up-your-equipment). Leave unused assignments
 `OFF` and avoid using the same output for unrelated equipment.
 
 Choose `DISPLAY_LANGUAGE` for display units and `COLORS_DARK_THEME` for the
@@ -86,13 +87,13 @@ those IDs during updates. For each additional controller, generate four new UUID
 and set `ALPACA_ID_SAFETY`, `ALPACA_ID_WEATHER`, `ALPACA_ID_SWITCH`, and
 `ALPACA_ID_DOME` in `Config.h`. Keep these unchanged across later uploads.
 For HTTP methods and client-slot limits, see
-[Alpaca client behavior](reference/CONTROLLER.md#alpaca-client-behavior).
+[Alpaca client behavior](../reference/controller-services.md#alpaca-client-behavior).
 
 ## Build, upload, and make the first checks
 
 1. Save your configuration files and select the matching board and upload port
    in the Arduino IDE. Install the libraries required by your selected hardware
-   and sensors. The [Pico guide](W5500_EVB_PICO.md) lists that board's libraries.
+   and sensors. The [Pico guide](../hardware/w5500-evb-pico/README.md) lists that board's libraries.
 2. Verify the sketch, then upload it. Resolve any configuration error before
    connecting equipment for a movement test.
 3. Open the website. Confirm its clock, enabled panels, and connected sensor
@@ -112,6 +113,8 @@ For HTTP methods and client-slot limits, see
 | The clock is wrong or unset | Time source, network/GPS/RTC connection, `TIME_ZONE`, and RTC battery. |
 | A channel does not respond | The selected pinmap, connector number, and whether another feature uses that channel. |
 
-Continue with your [equipment setup guide](README.md#set-up-your-equipment).
+Continue with your [equipment setup guide](../README.md#set-up-your-equipment),
+then complete the [startup checks](../operate/startup.md). For an existing
+installation, follow [backup and update steps](../maintain/settings.md) first.
 
-[All setup guides](README.md)
+[Documentation home](../README.md)

@@ -6,7 +6,7 @@ measurement circuit for the controller's voltage range.
 
 ## Select the connected channel
 
-Choose the numbered Analog channel in [Config.h](../Config.h). Available
+Choose the numbered Analog channel in [Config.h](../../Config.h). Available
 channels depend on the board; they are not raw processor GPIO numbers.
 For example:
 
@@ -48,19 +48,19 @@ as well as a multiplier.
 If a reading is unavailable or shows `NaN`, check that the channel exists,
 that it is assigned correctly, and that the formula no longer returns `NAN`.
 Raw input queries are listed in the
-[input command table](reference/COMMAND_REFERENCE.md#controller-and-inputs).
+[input command table](../reference/commands.md#controller-and-inputs).
 
 ## Analog sense thresholds
 
 For an analog-capable Sense input used as an on/off detector, `THLD(n)` and
 `HYST(n)` use a 0-1023 scale. This is different from the fractional `x` in the
-measurement formulas above. Follow [Sense input setup](SENSING_NOTES.md#analog-thresholds)
+measurement formulas above. Follow [Sense input setup](inputs.md#analog-thresholds)
 to choose the threshold and check activation/release.
 
 ## SCT-013 current transformers
 
 Custom SCT-013 measurement circuits need a formula matched to their sensitivity
 and mains frequency. The supported conversion call and upgrade notes are in
-[SCT-013 reference](reference/ANALOG.md#sct-013-current-transformers).
+[SCT-013 reference](../../src/lib/analog/CONFIGURATION.md#sct-013-current-transformers).
 
-[All setup guides](README.md)
+[Documentation home](../README.md)

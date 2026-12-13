@@ -1,6 +1,6 @@
 # Roof and Shutter Setup
 
-Use the **Roof/Shutter Control Panel** section of [Config.h](../Config.h) for
+Use the **Roof/Shutter Control Panel** section of [Config.h](../../Config.h) for
 a roll-off roof or a relay-operated dome shutter. Set up and check manual
 movement before enabling automatic closing.
 
@@ -37,7 +37,7 @@ assigning those relays to other equipment controls.
 
 Both roof limits must use native MCU inputs; GpioEx assignments cause a
 compile-time error. Set their channel polarity as described in
-[Sense input setup](SENSING_NOTES.md).
+[Sense input setup](inputs.md).
 
 Check that the opened limit is ON only at fully open and the closed limit is
 ON only at fully closed. Both ON together is an error. Neither ON can mean the
@@ -52,7 +52,7 @@ Account for any switch filtering delay when checking where motion stops.
 
 Assign `ROOF_POWER_RELAY` if OCS controls drive power. For ordinary on/off
 control, leave the PWM settings and soft start `OFF`. A compatible DC output
-can use the [PWM options](reference/ROOF_CONTROL.md#pwm-drive-and-soft-start);
+can use the [PWM options](../reference/roof-control.md#pwm-drive-and-soft-start);
 mechanical relays and opener button inputs use on/off control.
 
 If fitted, `ROOF_INTERLOCK_SENSE` must be ON to permit movement. Set
@@ -60,7 +60,7 @@ If fitted, `ROOF_INTERLOCK_SENSE` must be ON to permit movement. Set
 interlock/opener's required delays. Verify the actual permission indication.
 
 For park-before-close, enable `ROOF_MOUNT_PARK_BEFORE_CLOSE`, provide a
-[serial/network mount connection](SERIAL_NOTES.md#connect-a-mount-for-park-before-close)
+[serial/network mount connection](connections.md#connect-a-mount-for-park-before-close)
 or `ROOF_MOUNT_PARK_RELAY`, and set `ROOF_MOUNT_PARK_TIMEOUT`. OCS also needs
 confirmation through the configured interlock or mount connection. Selecting
 the option alone does not establish that the mount is parked.
@@ -92,8 +92,8 @@ configured delay to finish before another operation.
 ## Automatic closing
 
 Set `ROOF_AUTOCLOSE_SAFETY ON` to request closing when combined safety status
-becomes unsafe. First configure and check [Weather sensors](WEATHER_SETUP.md)
-and any [mains monitor](STATUS_SETUP.md), then test the complete closing
+becomes unsafe. First configure and check [Weather sensors](weather.md)
+and any [mains monitor](status.md), then test the complete closing
 response. Closure still depends on valid position, interlocks, and an operating
 drive. Mains-only safety monitoring is supported.
 
@@ -121,9 +121,11 @@ only after establishing why normal movement is blocked; it bypasses normal
 interlock/position/timing checks. Stop clears it. The optional AutoClose plugin
 has separate override controls.
 
-For opener behavior, see [Stop sequencing](reference/ROOF_CONTROL.md#button-press-and-stop-sequencing).
+For opener behavior, see [Stop sequencing](../reference/roof-control.md#button-press-and-stop-sequencing).
 For a mount that does not finish parking, see
-[Park-request handling](reference/ROOF_CONTROL.md#mount-parking-handshake).
-Command encodings are in [Commands](reference/COMMAND_REFERENCE.md#roof-or-shutter).
+[Park-request handling](../reference/roof-control.md#mount-parking-handshake).
+Continue with [Roof and shutter operation](../operate/roof.md) for normal use,
+or [Troubleshooting](../maintain/troubleshoot.md#roof-or-shutter) for recovery.
+Command encodings are in [Commands](../reference/commands.md#roof-or-shutter).
 
-[All setup guides](README.md)
+[Documentation home](../README.md)
