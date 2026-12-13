@@ -40,9 +40,15 @@ other metrics, with an optional `Slot::Indoor` argument.
 
 All getters return `NAN` when there is no valid reading or its maximum age has
 elapsed. `WEATHER_SENSOR_TIMEOUT` and `THERMOSTAT_SENSOR_TIMEOUT` configure
-maximum ages in seconds (120 by default), including externally supplied values.
+maximum ages in seconds (120 by default in the shared library), including
+externally supplied values.
 A value of zero disables expiry. Runtime code can also call
-`environment.setMaxAge(Slot::Outdoor, 120000UL)` (milliseconds). Invalid hardware
+`environment.setMaxAge(Slot::Outdoor, 120000UL)` (milliseconds). After that call,
+`environment.setExternalMaxAge(Slot::Outdoor, 86400000UL)` can give setter-supplied
+values a separate lifetime; zero disables their expiry. OnStepX defaults outdoor
+sensor readings to 1800 seconds (30 minutes) and client weather commands
+`:SX9A/9B/9C` to 24 hours, timed separately from each metric's last update.
+These OnStepX policies do not change other projects' defaults. Invalid hardware
 samples invalidate their metrics immediately without refreshing the last-valid
 timestamp. A valid sample automatically restores availability. `has()` reports
 source capability even during a failure; `age()` reports seconds since the last
@@ -81,11 +87,11 @@ checks. The TSL2591 uses `HAL_WIRE`, the common environment I2C bus.
 Its hardware driver is implemented from the manufacturer's datasheet and returns
 raw ADC counts with exposure metadata. The environment adapter uses our own
 two-channel brightness estimate, with a measured optical zero point needed to
-calibrate sky quality; see the TSL2591 documentation. OCS provides commands
-for covered dark capture and an entered sky reference, saved in its named NV store.
-It applies separate temperature response factors when a valid nearby outdoor
-temperature is available. The correction uses an estimated -10 C point below
-the plotted data and clamps temperatures to -10..50 C.
+calibrate sky quality; see the TSL2591 documentation. The adapter supports
+covered dark capture and an entered sky reference, with application-owned
+persistence callbacks. It applies separate temperature response factors when
+a valid nearby outdoor temperature is available. The correction uses an
+estimated -10 C point below the plotted data and clamps temperatures to -10..50 C.
 Si7021/HTU21D also returns between conversion checks and timestamps temperature
 and humidity separately. Its indoor and outdoor bus overrides allow two fixed
 address 0x40 devices on separate buses.
@@ -133,6 +139,17 @@ enum configurations are accepted when the corresponding new setting is absent.
 OnStepX keeps ambient temperature averaging in its application weather class;
 expired or failed readings remain unavailable there too.
 
-Host checks in `tests/sensors` exercise compensation, transports, tandem sources,
-manual setters, expiry, startup selection, and the OnStepX consumer. Hardware
-checks are still needed to verify actual sensors and bus timing.
+## Verification
+
+The shared sensor regression suite is maintained in the OCS repository under
+`tests/sensors`; those harnesses are not bundled in this OnStepX checkout.
+Run them from the OCS root with its documented host/compiler prerequisites.
+`check_readings.ps1`, `check_configured.ps1`, and `check_onstepx.ps1` cover the
+measurement store, configured startup, and the OnStepX Weather consumer.
+Driver READMEs describe the sensor-specific checks in that suite. Coverage
+includes compensation, transports, complementary sources, setters, expiry,
+and recovery. Actual sensors and bus timing still need hardware checks.
+
+[OnStepX weather setup](../../../docs/setup/weather.md) owns mount configuration,
+client updates, and serial queries. Other applications can consume additional
+metrics and indoor sources through this same API.

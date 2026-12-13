@@ -10,29 +10,13 @@ TMC2240. Supported UART chips are TMC2208, TMC2225, TMC2209, and TMC2226.
 The OnStepX step/dir adapters retain the existing SG/non-SG parameter sets and
 share motor operations through virtual base methods. TMC2130/TMC5160 DC servo
 and TMC2209/TMC5160 stepper-servo modes use the same chip backends.
-`SERVO_TMC2240_PIO` and `SERVO_TMC5160_PIO` use those chip backends with
-a continuous PIO STEP source on the Arduino-Pico RP2040/RP2350 core. They
-require the normal STEP/DIR socket wiring, with the 5160 in hardware STEP/DIR
-mode; its internal motion-controller interface is not used. Each servo claims
-one PIO state machine and shares a four-instruction program on its PIO block.
-Resources are claimed alongside other PIO users; initialization fails if none
-are available. These options do not require `STEP_DIR_PIO ON`.
-
-Set `AXISn_DRIVER_MICROSTEPS 256`, `AXISn_DRIVER_MICROSTEPS_GOTO OFF`, and
-`AXISn_DRIVER_IGOTO OFF`. Use the normal servo encoder, PID, acceleration,
-current and steps/count settings. STEP is active HIGH (PH1 inactive LOW),
-and DIR is PH2; the pinmaps select the socket's STEP and DIR accordingly.
-These PIO servo modes also allow write-only SPI when register status is OFF
-or a physical fault input is selected. Status ON requires MISO and readback.
-The chip remains at full run current while enabled, with CoolStep disabled.
-The pulse source preserves fractional period progress through rate changes,
-uses 0.5 us HIGH pulses, and completes a pulse before stopping or reversing.
-It has approximately 0.0019 Hz minimum and 1.14 MHz maximum pulse rates;
-rates outside the range are clamped and the achieved velocity is returned.
-The existing `SERVO_TMC5160` continues to use the chip's internal generator.
+PIO servo modes use these same chip backends; their STEP source, configuration,
+and resource/timing behavior are documented in
+[TMC PIO servo modes](../axis/motor/servo/README.md#tmc-pio-servo-modes).
+The continuous generator itself is documented in [Pulse](../pulse/README.md).
 
 Hardware/software SPI and UART configuration is described in
-[Stepper driver wiring](../../../docs/reference/STEPPER_DRIVER_WIRING.md#native-tmc-implementation).
+[Stepper driver wiring](../axis/motor/stepDir/WIRING.md#native-tmc-implementation).
 Both transports support explicit write-only operation. A failed return path
 on a bidirectional link is a communication error. The existing StallGuard
 algorithm and zero/all-one filtering are preserved. TMC2240 uses StallGuard2

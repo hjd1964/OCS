@@ -198,6 +198,11 @@ Keep SCALE fixed when using the NV calibration commands as well. Saved dark
 offsets and zero point override their compiled defaults; SCALE remains a
 compile-time multiplier.
 
+## Verification
+
+The [shared regression suite](../README.md#verification) is maintained in OCS;
+its harnesses are not bundled in this checkout.
+
 Host checks cover all 24 gain/time encodings, raw count boundaries, known
 white/IR mixtures, infrared rejection, magnitude scaling, calibration, validity
 timing, register/transport failures, cancellation, rollover, bounded autoscaling,

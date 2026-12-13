@@ -46,7 +46,12 @@ Wide intermediates, explicit signed rounding and divisor/range checks protect
 against malformed input without signed overflow or shifts of negative operands.
 Pressure is exposed in hPa and temperature in Celsius.
 
-`tests/sensors/check_bmp085.ps1` checks the Bosch 15.0 C / 699.64 hPa reference,
+## Verification
+
+The [shared regression suite](../README.md#verification) is maintained in OCS;
+its harnesses are not bundled in this checkout.
+
+`check_bmp085.ps1` checks the Bosch 15.0 C / 699.64 hPa reference,
 all resolution modes, signed coefficients, separate calibration instances,
 transfer errors, bounded waits, standby, failure recovery and both application
 adapters. Configuration checks cover complementary humidity sensors, manual

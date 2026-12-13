@@ -38,7 +38,12 @@ by the WEATHER_SENSOR_ and THERMOSTAT_SENSOR_ settings, with a 30-second monitor
 They acquire a fresh sample before publishing it, rather than publishing the
 previous conversion and starting another one afterwards.
 
-Run `tests/sensors/check_bme280.ps1` on Windows for host regressions covering
+## Verification
+
+The [shared regression suite](../README.md#verification) is maintained in OCS;
+its harnesses are not bundled in this checkout.
+
+`check_bme280.ps1` covers
 compensation, both I2C addresses, signed humidity trimming, communication
 failures, finite waits, hardware/software SPI, and the actual OCS adapters.
 Software tests do not establish physical sensor or SPI timing performance.

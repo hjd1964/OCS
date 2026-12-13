@@ -46,7 +46,12 @@ Compensation follows section 8.1 of the
 `Bmp280` is bus independent. `Bmp280Wire` and `Bmp280Spi` reuse the checked
 Bosch 280 transports also used by BME280, whose acquisition settings are unchanged.
 
-`tests/sensors/check_bmp280.ps1` covers the datasheet reference values, distinct
+## Verification
+
+The [shared regression suite](../README.md#verification) is maintained in OCS;
+its harnesses are not bundled in this checkout.
+
+`check_bmp280.ps1` covers the datasheet reference values, distinct
 calibrations, both I2C addresses, checked transfers, bounded waits, sleep mode,
 hardware/software SPI and real outdoor/indoor adapters. The BME280 regression
 and configured-source checks cover the shared transports and OnStepX consumer.

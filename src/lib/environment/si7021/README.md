@@ -63,6 +63,11 @@ implementation from the manufacturers' protocols and conversion equations:
 - [Silicon Labs Si7021-A20 datasheet](https://www.mouser.com/datasheet/2/368/Si7021-A20-519770.pdf)
 - [MEAS HTU21D(F) datasheet](https://www.mouser.com/catalog/specsheets/HTU21D-7546367.pdf)
 
+## Verification
+
+The [shared regression suite](../README.md#verification) is maintained in OCS;
+its harnesses are not bundled in this checkout.
+
 Host checks cover command selection, CRC, type bits, heater state, conversion
 timing, rollover, I2C faults, partial failures, complementary sources, recovery
 and cache expiry. Teensy 3.5/4.1 core checks cover both projects and separate

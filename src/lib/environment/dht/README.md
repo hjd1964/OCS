@@ -57,6 +57,11 @@ separate. This is an original implementation from Aosong's protocols:
 - [AM2301 / DHT21 manual](https://www.aosong.com/userfiles/files/media/AM2301%E8%A7%84%E6%A0%BC%E4%B9%A6-%E8%8B%B1%E6%96%87%E7%89%88%EF%BC%8820210407%EF%BC%89.pdf)
 - [AM2302 / DHT22 manual](https://www.aosong.com/uploadfiles/2025/04/20250417105409216.pdf)
 
+## Verification
+
+The [shared regression suite](../README.md#verification) is maintained in OCS;
+its harnesses are not bundled in this checkout.
+
 Host checks cover all three formats, negative values, counter rollover,
 handshake/pulse/checksum faults, truncated frames, interrupt capture, polling
 fallback, startup, minimum interval, complementary sources, recovery and expiry.

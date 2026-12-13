@@ -43,6 +43,11 @@ The core (`Mlx90614.h`) is transport independent, with `begin()` and
 This is an original implementation from the
 [Melexis MLX90614 datasheet](https://www.melexis.com/-/media/files/documents/datasheets/mlx90614-datasheet-melexis.pdf).
 
+## Verification
+
+The [shared regression suite](../README.md#verification) is maintained in OCS;
+its harnesses are not bundled in this checkout.
+
 Host checks include Melexis's published PEC example (address 0x5A, command 0x07,
 word 0x3AD2, PEC 0x30), custom addressing, repeated START, STOP on command failure,
 clock bounds/restoration, transfer faults, device error flags, validation and
