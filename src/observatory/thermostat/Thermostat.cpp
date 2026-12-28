@@ -53,6 +53,9 @@ void Thermostat::poll() {
       #if COOL_WITH_ROOF_OPEN != ON && ROOF != OFF
         && roof.isClosed()
       #endif
+      #if WEATHER_TEMPERATURE == ON
+        && (isnan(environment.getTemperature()) || environment.getTemperature() <= averageTemperature)
+      #endif
     ) {
       relay.on(COOL_RELAY);
     } else {
