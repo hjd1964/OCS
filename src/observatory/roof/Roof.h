@@ -148,6 +148,7 @@ class Roof {
 
     // Finish momentary button presses and their release delay without blocking.
     bool stopPending = false;
+    volatile bool stopReportPending = false;
     bool stopWaitingForPulse = false;
     unsigned long stopDelayStart = 0;
 

@@ -15,7 +15,7 @@
   "<b>" L_DOME "</b><br />"
   "<div id='DomeStatus' style='text-align: left; overflow:hidden;'>";
 
-  const char htmlDomeEnd[] PROGMEM = "</div>\r\n";
+  const char htmlDomeEnd[] PROGMEM = "</div></div>\r\n";
 
   const char htmlDomeControlsBegin[] PROGMEM =
   "</div><div style='text-align: left; overflow:hidden;'>"

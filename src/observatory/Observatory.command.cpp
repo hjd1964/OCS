@@ -73,6 +73,15 @@ bool Observatory::command(char reply[], char command[], char parameter[], bool *
   #endif
 
   if (command[0] == 'G') {
+    #if OPERATIONAL_MODE == WIFI
+      // :GXNW#  WiFi link status, manager state, and station IP address.
+      if (command[1] == 'X' && strcmp(parameter, "NW") == 0) {
+        IPAddress ip = WiFi.localIP();
+        snprintf(reply, 48, "%d,%d,%u.%u.%u.%u", (int)WiFi.status(), wifiManager.active ? 1 : 0,
+                 (unsigned int)ip[0], (unsigned int)ip[1], (unsigned int)ip[2], (unsigned int)ip[3]);
+        *numericReply = false;
+      } else
+    #endif
     //  :GAn#  Get analog channel n; use 1..9 or A..F for channels 1..15
     //         Example: :GA1#
     //         Returns: normalized reading times 1023, rounded, or NaN text, followed by #

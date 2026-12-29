@@ -10,6 +10,8 @@
 extern void indexPage();
 extern void indexAjax();
 extern void indexAjaxGet();
+extern void debugLogPage();
+extern void debugPage();
 
 extern void lightContents();
 extern void powerContents();

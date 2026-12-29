@@ -19,8 +19,9 @@ bool validTime() { return timeStatus() != timeNotSet; }
 
 void Safety::init() {
   // start polling task
-  VF("MSG: Safety, start monitor task (rate 1s priority 3)... ");
-  if (tasks.add(1000, 0, true, 3, safetyWrapper, "Safety")) { VLF("success"); } else { VLF("FAILED!"); }
+  if (tasks.add(1000, 0, true, 3, safetyWrapper, "Safety")) {
+    VLF("MSG: Safety, monitor task started (1s)");
+  } else { DLF("ERR: Safety, monitor task failed"); }
 }
 
 bool Safety::isSafe() const {
@@ -29,13 +30,14 @@ bool Safety::isSafe() const {
 
 void Safety::update() {
   bool safe = true;
+  uint8_t reasons = 0;
 
   #if STAT_MAINS_SENSE != OFF
     // check for mains power out
     if (sense.isOn(STAT_MAINS_SENSE)) {
       delayForMains = 0;
     } else {
-      if (delayForMains < STAT_MAINS_SAFETY_DELAY) delayForMains++; else safe = false;
+      if (delayForMains < STAT_MAINS_SAFETY_DELAY) delayForMains++; else { safe = false; reasons |= 1; }
     }
   #endif
 
@@ -46,31 +48,50 @@ void Safety::update() {
     #if WEATHER_RAIN == ON
       // check for invalid or wet (1=Wet, 2=Warn, 3=Dry)
       f = environment.getRain();
-      if (isnan(f) || f < 2.0F) safe = false;
+      if (isnan(f) || f < 2.0F) { safe = false; reasons |= 2; }
     #endif
     
     #if WEATHER_CLOUD_CVR == ON
       // check for invalid or above WEATHER_SAFE_THRESHOLD
       f = weather.getAvgSkyDiffTemp();
-      if (isnan(f) || f < -200 || f > WEATHER_SAFE_THRESHOLD) safe = false;
+      if (isnan(f) || f < -200 || f > WEATHER_SAFE_THRESHOLD) { safe = false; reasons |= 4; }
     #endif
     
     #if WEATHER_WIND_SPD == ON
       // check for invalid or wind speed too high
       f = environment.getWindSpeed();
-      if (isnan(f) || f < 0 || f > WEATHER_WIND_SPD_THRESHOLD) safe = false;
+      if (isnan(f) || f < 0 || f > WEATHER_WIND_SPD_THRESHOLD) { safe = false; reasons |= 8; }
 
       #if WEATHER_WIND_ACCUMULATE > 0
         if (!isnan(f) && f > WEATHER_WIND_SPD_THRESHOLD && wa < waMax) wa += (f * WEATHER_WIND_ACCUMULATE);        
         if (wa > waMax) wa = waMax;
         if (!isnan(f) && f <= WEATHER_WIND_SPD_THRESHOLD && wa > 0) wa -= ((WEATHER_WIND_SPD_THRESHOLD - f) / WEATHER_WIND_ACCUMULATE);
         if (wa < 0) wa = 0;
-        if (wa > 0) safe = false;
+        if (wa > 0) { safe = false; reasons |= 8; }
       #endif
     #endif
   #endif
 
   this->safe = safe;
+  #if DEBUG != OFF && DEBUG != PROFILER
+    static uint8_t previousReasons = 0;
+    static bool reported = false;
+    if (!reported || reasons != previousReasons) {
+      if (reasons) {
+        DF("WRN: Safety, unsafe:");
+        if (reasons & 1) D(" mains");
+        if (reasons & 2) D(" rain");
+        if (reasons & 4) D(" cloud");
+        if (reasons & 8) D(" wind");
+        DL("");
+      } else if (reported) { DLF("MSG: Safety, conditions safe"); }
+      else { VLF("MSG: Safety, conditions safe"); }
+      previousReasons = reasons;
+      reported = true;
+    }
+  #else
+    UNUSED(reasons);
+  #endif
 }
 
 void Safety::poll() {

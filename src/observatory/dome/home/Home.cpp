@@ -122,6 +122,7 @@ bool Home::isHome() {
 
 void Home::requestAborted() {
   if (!dome.ready) return;
+  if (state == HS_HOMING) { DLF("WRN: Dome, homing aborted"); }
   state = HS_NONE;
 }
 
@@ -131,6 +132,8 @@ void Home::requestDone(bool success) {
   if (success) {
     if (reset() != CE_NONE) failed = true;
   } else failed = true;
+  if (failed) { DLF("ERR: Dome, homing failed"); }
+  else { DLF("MSG: Dome, homing completed"); }
 }
 
 Home home;

@@ -84,7 +84,8 @@ bool Power::command(char reply[], char command[], char parameter[], bool *supres
     //        Example:  :Ip1#
     //        Returns:  name (up to 39 characters) followed by #, or 0 for an invalid device number
     if (command[0] == 'I' && command[1] == 'p' && parameter[1] == 0) {
-      int r = atoi(parameter);
+      int16_t r;
+      if (!convert.atoi2(parameter, &r, false)) *commandError = CE_PARAM_FORM; else
       if (r >= 1 && r <= 6) {
         if (r == 1) {
           sstrcpyex(reply, POWER_DEVICE1_NAME, 40);

@@ -29,6 +29,17 @@ String alpacaArgLowerCase(String id) {
   return EmptyStr;
 }
 
+// Missing IDs retain the existing default of zero; supplied IDs must be uint32 decimals.
+static bool alpacaParseId(const String &text, uint32_t &value) {
+  uint32_t parsed = 0;
+  for (unsigned int i = 0; i < text.length(); i++) {
+    if (text[i] < '0' || text[i] > '9' || parsed > (UINT32_MAX - (text[i] - '0'))/10) return false;
+    parsed = parsed*10 + text[i] - '0';
+  }
+  value = parsed;
+  return true;
+}
+
 void AlpacaConnection::handleConnected() {
   if (!alpacaJsonStart(HTTP_GET, HTTP_PUT)) return;
   if (apc.method() == HTTP_GET) {
@@ -44,13 +55,10 @@ void AlpacaConnection::handleConnected() {
 
   // Requests without a ClientID share client 0.
   String id = alpacaArgLowerCase("clientid");
-  uint32_t clientId = 0;
-  for (unsigned int i = 0; i < id.length(); i++) {
-    if (id[i] < '0' || id[i] > '9' || clientId > (UINT32_MAX - (id[i] - '0'))/10) {
-      alpacaJsonFinish(InvalidValueException, "Invalid ClientID");
-      return;
-    }
-    clientId = clientId*10 + id[i] - '0';
+  uint32_t clientId;
+  if (!alpacaParseId(id, clientId)) {
+    alpacaJsonFinish(InvalidValueException, "Invalid ClientID");
+    return;
   }
 
   uint8_t index = 0;
@@ -78,6 +86,11 @@ bool alpacaJsonStart(int method, int alternate) {
   apc.setContentLength(CONTENT_LENGTH_UNKNOWN);
   apc.send(200, "application/json", String());
   alpacaJsonDoc.clear();
+  uint32_t clientTransactionId;
+  if (!alpacaParseId(alpacaArgLowerCase("clienttransactionid"), clientTransactionId)) {
+    alpacaJsonFinish(InvalidValueException, "Invalid ClientTransactionID");
+    return false;
+  }
   return true;
 }
 
@@ -85,7 +98,9 @@ bool alpacaJsonStart(int method, int alternate) {
 void alpacaJsonFinish(int errorNumber, String errorMessage) {
   alpacaJsonDoc["ServerTransactionID"] = alpacaServerTransactionID++;
   String v = alpacaArgLowerCase("clienttransactionid");
-  alpacaJsonDoc["ClientTransactionID"] = (uint32_t)strtoul(v.c_str(), nullptr, 10);
+  uint32_t clientTransactionId = 0;
+  alpacaParseId(v, clientTransactionId);
+  alpacaJsonDoc["ClientTransactionID"] = clientTransactionId;
   alpacaJsonDoc["ErrorNumber"] = errorNumber;
   alpacaJsonDoc["ErrorMessage"] = errorMessage;
   String result;

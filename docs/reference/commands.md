@@ -9,7 +9,7 @@ firmware. Replace placeholders such as `n`, `p`, `mode`, and `angle` with actual
 Send ASCII commands as `:command#`, for example `:IN#`. Spaces and line endings
 are ignored. Keep each request to 79 ASCII characters or fewer, including its
 framing. Oversized requests are discarded through their terminating `#`
-without a reply. Start by sending `:IN#`; a reply such as `3.12k#` identifies
+without a reply. Start by sending `:IN#`; a reply such as `3.13a#` identifies
 the firmware.
 
 Replies shown below include their terminator:
@@ -32,13 +32,14 @@ OCS by the presence of shared library code; use the commands documented here.
 
 | Command | Reply | Meaning |
 | --- | --- | --- |
-| `:IN#` | Version, such as `3.12k#` | Firmware version. |
+| `:IN#` | Version, such as `3.13a#` | Firmware version. |
 | `:IP#` | `OCS#` | Product name. |
 | `:IT#` | `pre,post#` | Configured roof interlock delays in seconds. |
 | `:GAn#` | Input level, nominally 0-1023, or NaN text, followed by `#` | Analog input; `n` is `1`-`9` or `A`-`F` for channels 1-15. Unavailable inputs return NaN text; invalid channel selectors return `0`. |
 | `:GSn#` | `ON#` or `OFF#` | Digital sense input, `n` = 1-6. |
 | `:GP#` | `OK#`, `OUT#`, or `N/A#` | Mains sense status; `N/A` means no mains sense is configured. |
 | `:Gs#` | `SAFE#` or `UNSAFE#` | Observatory safety status. |
+| `:GXNW#` | `status,active,address#` | Wi-Fi status code, Wi-Fi manager active flag (0 or 1), and station IPv4 address; available on Wi-Fi builds. |
 | `:GX9F#` | Integer degrees C followed by `#`, or `0` if unavailable | Internal MCU temperature. |
 | `:SUMM/DD/YYYY,HH:MM:SS#` | `1` or `0` | Set UTC using the configured time/location source; accepted years are 2022-3000, or 2022-2099 for SD3031. |
 | `:SW#` | `Rebooting in a few seconds...#`, or `0` | Watchdog reboot; requires `WATCHDOG` enabled and refuses while roof/dome motion is active. |

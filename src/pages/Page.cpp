@@ -35,6 +35,12 @@ void pageHeader(int selected) {
     #endif
   #endif
 
+  #if DEBUG_BUFFER == ON
+    strcpy_P(temp, html_links_debug_begin); www.sendContent(temp);
+    if (selected == PAGE_DEBUG) { strcpy_P(temp, html_links_selected); www.sendContent(temp); }
+    strcpy_P(temp, html_links_debug_end); www.sendContent(temp);
+  #endif
+
   strcpy_P(temp, html_page_header_end); www.sendContent(temp);
 }
 

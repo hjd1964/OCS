@@ -1,5 +1,12 @@
 #pragma once
 
+#ifndef DEBUG_BUFFER
+#define DEBUG_BUFFER                  OFF
+#endif
+#ifndef DEBUG_BUFFER_LINES
+#define DEBUG_BUFFER_LINES            16
+#endif
+
 // Optional Arduino-Pico PIO backend for local step/dir motors.
 #ifndef STEP_DIR_PIO
 #define STEP_DIR_PIO OFF
@@ -63,7 +70,10 @@
 
 // network settings
 #ifndef ASCOM_ALPACA_SERVER
-#define ASCOM_ALPACA_SERVER            OFF                        // enables ASCOM Alpaca server on port 10000, requires W5500 Ethernet
+#define ASCOM_ALPACA_SERVER            OFF                        // enables ASCOM Alpaca server on port 10000
+#endif
+#ifndef ALPACA_DISCOVERY_PORT
+#define ALPACA_DISCOVERY_PORT          32227                      // UDP IPv4 discovery port
 #endif
 #ifndef ALPACA_ID_SAFETY
 #define ALPACA_ID_SAFETY               "4ba587e4-3530-45d6-b057-fb2e639b0be9"

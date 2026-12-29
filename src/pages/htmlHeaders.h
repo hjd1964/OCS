@@ -57,6 +57,13 @@ const char html_main_css_obsWideSwCtrl[] PROGMEM =
 const char html_main_css_obsControl[] PROGMEM =
 ".obsControl { position: relative; font-size: " TILE_FONT_SIZE_PIXELS "px; width: " TILE_WIDTH_PIXELS "px; height: " TILE_HEIGHT_PIXELS "px; float:left; padding: 10px; margin: 10px; "
 "background-color:" COLOR_CONTROL_BACKGROUND "; border-style: solid; border-width: 3px; border-color: " COLOR_CONTROL_BORDER "; }";
+const char html_main_css_debugControl[] PROGMEM =
+".debugControl { display: flex; flex-direction: column; width: 960px; height: 23em; max-width: calc(100% - 46px); }"
+".debugControl #debugLog { box-sizing: border-box; width: 100%; min-height: 0; flex: 1 1 auto; margin: 4px 0; padding: 0; }";
+const char html_main_css_debugLog[] PROGMEM =
+".debugControl #debugLog { overflow-x: hidden; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-family: monospace; line-height: 1.25; }"
+".debugControl #debugLog { font-size: 0.9em; }"
+".debugControl #debugClear { align-self: center; }";
 const char html_main_css_buttons[] PROGMEM = 
 "button:disabled { background-color: " COLOR_CONTROL_DISABLED_BACKGROUND "; color: " COLOR_CONTROL_DISABLED "; } button { background-color: " COLOR_CONTROL ";  border-radius:6px; margin:2px; padding: 4px 8px; }";
 const char html_main_css_buttons_left[] PROGMEM = 

@@ -29,7 +29,7 @@ using onstep::environment::environment;
 #include "../alpaca/Alpaca.h"
 
 #if ASCOM_ALPACA_SERVER == ON
-  WebServer apc;
+  AlpacaWebServer apc;
 #endif
 
 int timeZone = TIME_ZONE;
@@ -68,7 +68,7 @@ void observatoryWrapper() { observatory.poll(); }
         // Include the acquisition wait in uptime once GPS establishes the clock.
         if (startupTime == 0) startupTime = now() - (time_t)(millis()/1000UL);
         initError.tls = false;
-        VLF("MSG: Observatory, GPS time synchronized");
+        DLF("MSG: Observatory, GPS time synchronized");
         gpsActive = false;
         updateTimeoutTime = millis() + 24UL*60UL*60UL*1000UL;
         return;
@@ -123,7 +123,7 @@ void Observatory::init(const char *fwName, int fwMajor, int fwMinor, const char 
   // Bind the global KV store before any subsystem reads its settings.
   success = success && (nv().kv().init(nvVolume, "KV") == KvPartition::Status::Ok);
   initError.nv = !success;
-  if (success) { VLF("MSG: Nv, OCS settings partition ready"); }
+  if (success) { DLF("MSG: Nv, OCS settings partition ready"); }
   else { DLF("ERR: Nv, OCS settings initialization failed!"); }
   nv().kv().resetInitErrorFlag();
 
@@ -244,6 +244,10 @@ void Observatory::init(const char *fwName, int fwMajor, int fwMinor, const char 
     www.on("/index.htm", indexPage);
     www.on("/index-ajax-get.txt", indexAjaxGet);
     www.on("/index.txt", indexAjax);
+    #if DEBUG_BUFFER == ON
+      www.on("/debug.htm", debugPage);
+      www.on("/debug-log.txt", debugLogPage);
+    #endif
 
     #if WEATHER == ON && WEATHER_CHARTS == ON
       www.on("/weatherpage.htm", weatherPage);
@@ -393,6 +397,7 @@ void Observatory::init(const char *fwName, int fwMajor, int fwMinor, const char 
 
     apc.onNotFound(alpacaNotFoundError);
     apc.begin(ALPACA_PORT);
+    alpacaDiscoveryBegin();
   #endif
 
   #if TIME_LOCATION_SOURCE != OFF
@@ -415,12 +420,15 @@ void Observatory::init(const char *fwName, int fwMajor, int fwMinor, const char 
       pps.init();
     #endif
     initError.tls = !tls->init();
+    if (initError.tls) { DLF("WRN: Observatory, time source initialization failed"); }
+    else { VLF("MSG: Observatory, time source initialized"); }
     #if TIME_LOCATION_SOURCE == GPS
       gpsActive = !initError.tls;
       updateTimeoutTime = millis() + (gpsActive ? GPS_TIMEOUT_MINUTES*60000UL : 24UL*60UL*60UL*1000UL);
-      VF("MSG: Observatory, start GPS check task (rate 5s priority 7)... ");
-      if (tasks.add(5000, 0, true, 7, gpsCheckWrapper, "gpsChk")) { VLF("success"); } else {
-        VLF("FAILED!");
+      if (tasks.add(5000, 0, true, 7, gpsCheckWrapper, "gpsChk")) {
+        VLF("MSG: Observatory, GPS check task started (5s)");
+      } else {
+        DLF("ERR: Observatory, GPS check task failed");
         tls->stop();
         initError.tls = true;
         gpsActive = false;
@@ -431,8 +439,9 @@ void Observatory::init(const char *fwName, int fwMajor, int fwMinor, const char 
   #endif
 
   // start observatory monitor task
-  VF("MSG: Observatory, start monitor task (rate 200ms priority 4)... ");
-  if (tasks.add(200, 0, true, 4, observatoryWrapper, "Obsrvty")) { VLF("success"); } else { VLF("FAILED!"); }
+  if (tasks.add(200, 0, true, 4, observatoryWrapper, "Obsrvty")) {
+    VLF("MSG: Observatory, monitor task started (200ms)");
+  } else { DLF("ERR: Observatory, monitor task failed"); }
 
   if (nv().kv().getInitErrorFlag()) initError.nv = true;
 
@@ -465,7 +474,7 @@ void Observatory::connectionCheck() {
         connectionCheckTry = 0;
         nextConnectionCheck = millis() + (1000UL*3600UL*(CONNECT_CHECK_HOURS/CHECK_FAST));
       } else {
-        DLF("MSG: Observatory, connection check FAILED!");
+        DLF("WRN: Observatory, connection check FAILED!");
         nextConnectionCheck = millis() + (1000UL*CONNECT_RECHECK_TIME);
       }
 
@@ -478,7 +487,7 @@ void Observatory::connectionCheck() {
           !dome.isSlewing() &&
         #endif
         connectionCheckTry >= CONNECT_REBOOT_TRIES) {
-        DLF("MSG: Observatory, forcing watchdog reboot!");
+        DLF("WRN: Observatory, forcing watchdog reboot!");
         while (true) {};
       }
     #endif
@@ -502,6 +511,7 @@ void Observatory::connectionCheck() {
         #endif
         #if ASCOM_ALPACA_SERVER == ON
           if (apc.webServer != nullptr) apc.webServer->begin();
+          alpacaDiscoveryBegin();
         #endif
 
         #if TIME_LOCATION_SOURCE == NTP
@@ -527,7 +537,7 @@ void Observatory::poll() {
     if (now() < 365L*24L*60L*60L) {
       if (!fastNTPSync) { setSyncInterval(10L*60L); fastNTPSync = true; }
     } else {
-      if (startupTime == 0) startupTime = now();
+      if (startupTime == 0) { startupTime = now(); DLF("MSG: Observatory, NTP time synchronized"); }
       if (fastNTPSync) { setSyncInterval(24L*60L*60L); fastNTPSync = false; }
     }
   #endif
@@ -539,6 +549,7 @@ void Observatory::poll() {
 
   #if ASCOM_ALPACA_SERVER == ON
     apc.handleClient();
+    alpacaDiscoveryPoll();
   #endif
 
   // a wall switch can control lights

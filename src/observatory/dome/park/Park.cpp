@@ -22,13 +22,13 @@ void Park::init() {
   if (!isfinite(settings.position.azimuth) || settings.position.azimuth < azimuthMin || settings.position.azimuth > azimuthMax) {
     settings.position.azimuth = 0.0F;
     validPark = false;
-    DLF("ERR, Park.init(): invalid saved park azimuth");
+    DLF("ERR: Park.init(): invalid saved park azimuth");
   }
   #if AXIS2_DRIVER_MODEL != OFF
     if (!isfinite(settings.position.altitude) || settings.position.altitude < AXIS2_LIMIT_MIN || settings.position.altitude > AXIS2_LIMIT_MAX) {
       settings.position.altitude = AXIS2_LIMIT_MIN;
       validPark = false;
-      DLF("ERR, Park.init(): invalid saved park altitude");
+      DLF("ERR: Park.init(): invalid saved park altitude");
     }
   #endif
   if (!validPark) {
@@ -93,9 +93,23 @@ CommandError Park::request() {
   return e;
 }
 
+bool Park::unparkRequiresRestart() {
+  if (parkedThisSession && state == PS_PARKED &&
+      ((axis1.motor->driverType == SERVO && !axis1.motor->enabled)
+      #if AXIS2_DRIVER_MODEL != OFF
+        || (axis2.motor->driverType == SERVO && !axis2.motor->enabled)
+      #endif
+      )) unparkRestartRequired = true;
+  return unparkRestartRequired;
+}
+
 // align the parked axes and return the dome to operation
 CommandError Park::restore() {
   if (!dome.ready) return CE_SLEW_ERR_HARDWARE_FAULT;
+  if (unparkRequiresRestart()) {
+    DLF("WRN: Dome, unpark requires reboot after servo park power-down");
+    return CE_PARKED;
+  }
   if (state == PS_UNPARKED) return CE_NONE;
   if (state != PS_PARKED) return CE_PARK_FAILED;
 
@@ -205,6 +219,7 @@ void Park::requestAborted() {
   if (state == PS_PARKING) {
     state = PS_UNPARKED;
     save();
+    DLF("WRN: Dome, parking aborted");
   }
 }
 
@@ -212,12 +227,16 @@ void Park::requestAborted() {
 void Park::requestDone(bool success) {
   if (!dome.ready) return;
   state = success ? PS_PARKED : PS_PARK_FAILED;
+  if (success) parkedThisSession = true;
   restoreBacklash();
   save();
   axis1.enable(false);
   #if AXIS2_DRIVER_MODEL != OFF
     axis2.enable(false);
   #endif
+  unparkRequiresRestart();
+  if (success) { DLF("MSG: Dome, parking completed"); }
+  else { DLF("ERR: Dome, parking failed"); }
 }
 
 // clear park failure after the physical position reference is established

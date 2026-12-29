@@ -21,17 +21,17 @@ void Relay::init() {
   }
 
   // start relay polling task
-  VF("MSG: Relay, start monitor task (rate 100ms priority 0)... ");
-  if (tasks.add(100, 0, true, 0, pollWrapper, "Relays")) { VLF("success"); } else { VLF("FAILED!"); }
+  if (tasks.add(100, 0, true, 0, pollWrapper, "Relays")) {
+    VLF("MSG: Relay, monitor task started (100ms)");
+  } else { DLF("ERR: Relay, monitor task failed"); }
 
   // start relay pwm task
-  VF("MSG: Relay, start pwm task (rate 1ms priority 0)... ");
   uint8_t handle = tasks.add(1, 0, true, 0, pwmWrapper, "RelyPwm");
   if (handle) {
-    VLF("success");
+    VLF("MSG: Relay, PWM task started (1ms)");
     if (!hasGpioEx && !tasks.requestHardwareTimer(handle, 0)) { DLF("WRN: Relay::init(), didn't get h/w timer (using s/w timer)"); }
 
-  } else { VLF("FAILED!"); }
+  } else { DLF("ERR: Relay, PWM task failed"); }
 }
 
 void Relay::on(int r, bool updateState) {

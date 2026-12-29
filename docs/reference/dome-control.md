@@ -53,4 +53,9 @@ and no home search is pending; an idle motor alone is not an AtHome indication.
 
 For command framing and result codes, use [Dome commands](commands.md#dome).
 
+
+If either dome servo powers down after a successful park in the current
+session, Unpark requires a controller reboot. A dome loaded as parked after
+reboot can restore normally. The saved park record is preserved.
+
 [Documentation home](../README.md)

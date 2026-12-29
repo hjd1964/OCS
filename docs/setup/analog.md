@@ -60,7 +60,16 @@ to choose the threshold and check activation/release.
 ## SCT-013 current transformers
 
 Custom SCT-013 measurement circuits need a formula matched to their sensitivity
-and mains frequency. The supported conversion call and upgrade notes are in
-[SCT-013 reference](../../src/lib/analog/CONFIGURATION.md#sct-013-current-transformers).
+and mains frequency. Use:
+
+```cpp
+analogInputs.readSct013(channel, frequency, sensitivity)
+```
+
+`channel` is the numbered Analog input, `frequency` is mains frequency in Hz,
+and `sensitivity` is amps per volt RMS at the analog input, including the
+sensor and circuit. The result is current in amps. When upgrading an older
+formula, replace `analog.readSct013(...)` with `analogInputs.readSct013(...)`,
+retaining the channel, frequency, and sensitivity values.
 
 [Documentation home](../README.md)

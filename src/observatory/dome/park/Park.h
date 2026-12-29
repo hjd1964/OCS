@@ -51,6 +51,9 @@ class Park {
 
   private:
     void save();
+    bool unparkRequiresRestart();
+    bool parkedThisSession = false;
+    bool unparkRestartRequired = false;
 };
 
 extern Park park;

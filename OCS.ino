@@ -38,8 +38,8 @@
 // Firmware version ----------------------------------------------------------------------------------------------------------------
 #define FirmwareName                "OCS"
 #define FirmwareVersionMajor        3
-#define FirmwareVersionMinor        12     // minor version 00 to 99
-#define FirmwareVersionPatch        "k"    // for example major.minor patch: 10.03c
+#define FirmwareVersionMinor        13     // minor version 00 to 99
+#define FirmwareVersionPatch        "a"    // for example major.minor patch: 10.03c
 #define FirmwareVersionConfig       2      // internal, for tracking configuration file changes
 
 #include "src/Common.h"
@@ -58,6 +58,13 @@
 
 #include "src/plugins/Plugins.config.h"
 
+#if DEBUG_BUFFER == ON
+  #include <TimeLib.h>
+  uint32_t debugTimestamp() {
+    return timeStatus() == timeNotSet ? 0 : (uint32_t)now();
+  }
+#endif
+
 char ocsVersion[10];
 
 #if DEBUG == PROFILER
@@ -72,14 +79,19 @@ bool hasFileSystem = false;
 
 void setup() {
   sprintf(ocsVersion, "%d.%02d%s", FirmwareVersionMajor, FirmwareVersionMinor, FirmwareVersionPatch);
+
+  #if DEBUG_BUFFER == ON
+    debugBuffer().setClock(debugTimestamp);
+  #endif
   
-  #if DEBUG != OFF
+  #if DEBUG != OFF && DEBUG_BUFFER != ON
     SERIAL_DEBUG.begin(SERIAL_DEBUG_BAUD);
     delay(2000);
   #endif
 
-  VF("MSG: OCS "); VL(ocsVersion);
-  VF("MSG: MCU "); VLF(MCU_STR);
+  DF("MSG: OCS, version "); DL(ocsVersion);
+  DF("MSG: OCS, MCU "); DLF(MCU_STR);
+  DF("MSG: OCS, pinmap "); DLF(PINMAP_STR);
 
   // start low level hardware
   VLF("MSG: Setup, HAL initalize");
@@ -141,8 +153,9 @@ void setup() {
   #endif
 
   // start input sense monitor task
-  VF("MSG: Setup, start input sense monitor task (rate 1ms priority 7)... ");
-  if (tasks.add(10, 0, true, 7, sensesPoll, "Sensors")) { VLF("success"); } else { VLF("FAILED!"); }
+  if (tasks.add(10, 0, true, 7, sensesPoll, "Sensors")) {
+    VLF("MSG: Setup, input sense monitor task started (10ms)");
+  } else { DLF("ERR: Setup, input sense monitor task failed"); }
 
   // start observatory instance
   observatory.init(FirmwareName, FirmwareVersionMajor, FirmwareVersionMinor, FirmwareVersionPatch, FirmwareVersionConfig);
@@ -211,6 +224,10 @@ void setup() {
   // start task manager debug events
   #if DEBUG == PROFILER
     tasks.add(142, 0, true, 7, profiler, "Profilr");
+  #endif
+
+  #if DEBUG_BUFFER == ON && DEBUG == ON
+    debugBuffer().endStartup();
   #endif
 }
 

@@ -16,6 +16,7 @@ Open `OCS.ino` in the Arduino IDE and edit [Config.h](../../Config.h). Set
 | OCS V3 or V4 | `OCS3` or `OCS4` |
 | OCS ESP32-S DevKit-C | `OCS_ESP1` |
 | OCS ESP32-S2 DevKitM-1 | `OCS_ESP2` |
+| YD-ESP32-23 ESP32-S3 WROOM-1 board (provisional) | `ESP32_S3_WROOM1` |
 | WIZnet W5500-EVB-Pico (RP2040) | `W5500_EVB_PICO` |
 
 `OFF` leaves the board unselected. Follow [Pico setup](../hardware/w5500-evb-pico/README.md) if
@@ -25,6 +26,8 @@ if you need to change PWM range or frequency.
 
 Relay, Sense, and Analog assignments in OCS select numbered board channels.
 Use the board's connector labels and wiring information when assigning them.
+The YD-ESP32-23 map is provisional; verify it against the board schematic and
+exact module variant before connecting equipment.
 
 ## Connect to your network
 
@@ -79,9 +82,11 @@ the [setup guides](../README.md#set-up-your-equipment). Leave unused assignments
 Choose `DISPLAY_LANGUAGE` for display units and `COLORS_DARK_THEME` for the
 website theme. `CAMERA_WEBPAGE` can add a link to your camera page.
 
-For an Alpaca installation on supported W5500 Ethernet, set
-`ASCOM_ALPACA_SERVER ON` and connect your client to port 10000. This disables
-the Ethernet ASCII command listeners on ports 9998/9999. If you use several
+For an Alpaca installation on Wi-Fi or supported W5500 Ethernet, set
+`ASCOM_ALPACA_SERVER ON`. Clients can discover OCS over IPv4 UDP port 32227
+(override `ALPACA_DISCOVERY_PORT` in `Config.h` if necessary), or connect
+directly to HTTP port 10000. This disables the network ASCII command listeners;
+USB serial commands remain available. If you use several
 OCS controllers, assign unique Alpaca device IDs to each controller and retain
 those IDs during updates. For each additional controller, generate four new UUIDs
 and set `ALPACA_ID_SAFETY`, `ALPACA_ID_WEATHER`, `ALPACA_ID_SWITCH`, and

@@ -25,8 +25,10 @@
       www.sendContent(temp);
     #endif
 
-    strcpy_P(temp, htmlRoofControlSafetyOverride1);
-    www.sendContent(temp);
+    #if ROOF_USER_SAFETY_OVERRIDE == ON
+      strcpy_P(temp, htmlRoofControlSafetyOverride1);
+      www.sendContent(temp);
+    #endif
 
     strcpy_P(temp, htmlRoofControlSafetyOverride2);
     www.sendContent(temp);

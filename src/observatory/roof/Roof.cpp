@@ -21,8 +21,9 @@ void roofWrapper() { roof.poll(); }
 // this gets called once on startup to initialize roof operation
 void Roof::init() {
   // start polling task
-  VF("MSG: Roof, start monitor task (rate 10ms priority 0)... ");
-  if (tasks.add(10, 0, true, 0, roofWrapper, "Roof")) { VLF("success"); } else { VLF("FAILED!"); }
+  if (tasks.add(10, 0, true, 0, roofWrapper, "Roof")) {
+    VLF("MSG: Roof, monitor task started (10ms)");
+  } else { DLF("ERR: Roof, monitor task failed"); }
 }
 
 // Start opening the roof, returns true if successful or false otherwise
@@ -90,8 +91,6 @@ bool Roof::open() {
     currentPower = ROOF_POWER_PWM_POWER;
   #endif
 
-  VLF("MSG: Roof/shutter open, started");
-
   // Flag status, no errors
   state = RS_OPENING;
   clearStatus(false);
@@ -115,6 +114,7 @@ bool Roof::open() {
   openStartTime = millis();
 
   lastError = RERR_NONE;
+  DLF("MSG: Roof, opening started");
   return true;
 }
 
@@ -145,21 +145,20 @@ bool Roof::close() {
   #if ROOF_MOUNT_PARK_BEFORE_CLOSE == ON
     // If mount must be parked for roof to close, issue a park signal and start park timer
     if (!safetyOverride && !safeToMove()) {
-      VF("MSG: Start park monitor task (rate 1000ms priority 7)... ");
       parkCheckTask = tasks.add(1000, 0, true, 7, parkCheckWrapper, "pkPoll");
       if (!parkCheckTask) {
-        VLF("FAILED!");
+        DLF("ERR: Roof, park monitor task failed");
         lastError = RERR_CLOSE_EXCEPT_MOUNT_NOT_PARKED;
         return false;
       }
-      VLF("success");
+      VLF("MSG: Roof, park monitor task started (1s)");
       waitingForPark = true;
       parkWaitStart = millis();
       lastError = RERR_NONE;
       if (!parkMount()) {
         // Another client may already be parking the mount. Only the interlock
         // and mount status can authorize closing, regardless of this reply.
-        VLF("WRN: Mount park request unsuccessful, waiting for park confirmation");
+        DLF("WRN: Roof, mount park request failed; waiting for park");
       }
       return true;
     }
@@ -207,8 +206,6 @@ bool Roof::close() {
     currentPower = ROOF_POWER_PWM_POWER;
   #endif
 
-  VLF("MSG: Roof/shutter close, started");
-
   // Flag status, no errors
   state = RS_CLOSING;
   clearStatus(false);
@@ -232,6 +229,7 @@ bool Roof::close() {
   closeStartTime = (long)millis();
 
   lastError = RERR_NONE;
+  DLF("MSG: Roof, closing started");
   return true;
 }
 
@@ -267,8 +265,9 @@ void Roof::stop() {
     // If there is a close waiting for mount to park, cancel it
     stopWaitingForPark();
   #endif
-
-  VLF("MSG: Roof/shutter stopped");
+  #if DEBUG != OFF && DEBUG != PROFILER
+    stopReportPending = true;
+  #endif
 }
 
 // clear errors
@@ -519,7 +518,9 @@ void Roof::continueOpening() {
     // Reset roof power to normal level
     maxPower = false;
 
-    VLF("MSG: Roof/shutter stopped");
+    if (sense.isOn(ROOF_LIMIT_OPENED_SENSE) && !fault.openLimitSW && !fault.openInterlock && !fault.openOverTime) {
+      DLF("MSG: Roof, open limit reached");
+    }
   }
 }
 
@@ -605,7 +606,9 @@ void Roof::continueClosing() {
     // Reset roof power to normal level
     maxPower = false;
 
-    VLF("MSG: Roof/shutter stopped");
+    if (sense.isOn(ROOF_LIMIT_CLOSED_SENSE) && !fault.closeLimitSW && !fault.closeInterlock && !fault.closeOverTime) {
+      DLF("MSG: Roof, closed limit reached");
+    }
   }
 }
 
@@ -615,7 +618,6 @@ void Roof::continueClosing() {
     if (parkCheckTask) {
       tasks.setDurationComplete(parkCheckTask);
       parkCheckTask = 0;
-      VLF("MSG: Stopped park monitor task");
     }
     #if ROOF_MOUNT_PARK_RELAY != OFF
       relay.off(ROOF_MOUNT_PARK_RELAY);
@@ -629,6 +631,7 @@ void Roof::continueClosing() {
     if ((unsigned long)(millis() - parkWaitStart) >= ROOF_MOUNT_PARK_TIMEOUT*1000UL) {
       lastError = RERR_CLOSE_EXCEPT_MOUNT_NOT_PARKED;
       stopWaitingForPark();
+      DLF("WRN: Roof, mount park wait timed out");
       return;
     }
     if (safeToMove()) {
@@ -677,6 +680,10 @@ bool Roof::safeToMove() {
 
 // called repeatedly to control roof movement
 void Roof::poll() {
+  #if DEBUG != OFF && DEBUG != PROFILER
+    // stop() may run in an interrupt; emit its message here in task context.
+    if (stopReportPending) { stopReportPending = false; DLF("MSG: Roof, stop requested"); }
+  #endif
   #if ROOF_MOTOR_RELAY_MOMENTARY == ON
     if (stopPending) {
       if (relay.isOnDelayedOff(ROOF_MOTOR_OPEN_RELAY) || relay.isOnDelayedOff(ROOF_MOTOR_CLOSE_RELAY) || relay.isOnDelayedOff(ROOF_MOTOR_STOP_RELAY)) {
@@ -696,11 +703,26 @@ void Roof::poll() {
 
   if (!roof.isMoving()) return;
 
+  #if DEBUG != OFF && DEBUG != PROFILER
+    // Report new faults after the motion handlers have applied their stop logic.
+    const bool openLimit = fault.openLimitSW, openInterlock = fault.openInterlock, openTimeout = fault.openOverTime;
+    const bool closeLimit = fault.closeLimitSW, closeInterlock = fault.closeInterlock, closeTimeout = fault.closeOverTime;
+  #endif
+
   // Open the roof, keeping track of time limit and sensor status
   if (isOpening()) continueOpening();
 
   // Close the roof, keeping track of time limit and sensor status
   if (isClosing()) continueClosing();
+
+  #if DEBUG != OFF && DEBUG != PROFILER
+  if (!openLimit && fault.openLimitSW) { DLF("ERR: Roof, opening limit switch fault"); }
+  if (!openInterlock && fault.openInterlock) { DLF("ERR: Roof, opening interlock fault"); }
+  if (!openTimeout && fault.openOverTime) { DLF("ERR: Roof, opening timed out"); }
+  if (!closeLimit && fault.closeLimitSW) { DLF("ERR: Roof, closing limit switch fault"); }
+  if (!closeInterlock && fault.closeInterlock) { DLF("ERR: Roof, closing interlock fault"); }
+  if (!closeTimeout && fault.closeOverTime) { DLF("ERR: Roof, closing timed out"); }
+  #endif
 }
 
 Roof roof;

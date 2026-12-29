@@ -3,6 +3,7 @@
 #pragma once
 
 #include "../../Common.h"
+#include "../../lib/convert/Convert.h"
 
 #define RELAYS_MAX 18
 
@@ -35,7 +36,10 @@ class Relay {
 
     bool isOn(int r);
 
-    inline bool isOn(const char *rs) { return isOn(atoi(rs)); }
+    inline bool isOn(const char *rs) {
+      int32_t r;
+      return rs && convert.atol2(rs, &r, false) && r >= 1 && r <= RELAYS_MAX && isOn((int)r);
+    }
 
     bool isOnDelayedOff(int r);
 

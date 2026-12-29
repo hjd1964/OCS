@@ -12,13 +12,21 @@
 #include "../lib/ethernet/webServer/WebServer.h"
 #include "../lib/wifi/webServer/WebServer.h"
 
-extern WebServer apc;
+#if OPERATIONAL_MODE == WIFI && defined(ESP8266)
+  typedef ESP8266WebServer AlpacaWebServer;
+#else
+  typedef WebServer AlpacaWebServer;
+#endif
+extern AlpacaWebServer apc;
 extern uint32_t alpacaServerTransactionID;
 
 // unique identifiers for this OCS
 #define ALPACA_DRIVER_VERSION         "1.0"
 #define ALPACA_PORT                   10000
 #define ALPACA_DEVICE_NUMBER          "0"
+
+void alpacaDiscoveryBegin();
+void alpacaDiscoveryPoll();
 
 // ASCOM exceptions
 #define NoException                   0x000

@@ -8,11 +8,12 @@ void autoCloseWrapper() { autoClose.poll(); }
 bool isTimeValid() { return timeStatus() != timeNotSet; }
 
 void AutoClose::init() {
-    VF("MSG: AutoClose, start monitor task (rate 100ms priority 3)... ");
     #if AUTOCLOSE_OUTPUT_PIN != OFF
     pinModeEx2(AUTOCLOSE_OUTPUT_PIN, OUTPUT, !AUTOCLOSE_OUTPUT_ON); // Ensure off
     #endif
-    if (tasks.add(100, 0, true, 3, autoCloseWrapper, "AutoClose")) { VLF("success"); } else { VLF("FAILED!"); }
+    if (tasks.add(100, 0, true, 3, autoCloseWrapper, "AutoClose")) {
+      VLF("MSG: AutoClose, monitor task started (100ms)");
+    } else { DLF("ERR: AutoClose, monitor task failed"); }
 }
 void AutoClose::updateWarningOutput() {
     #if AUTOCLOSE_OUTPUT_PIN != OFF

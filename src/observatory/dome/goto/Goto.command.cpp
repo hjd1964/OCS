@@ -60,9 +60,8 @@ bool Goto::command(char reply[], char command[], char parameter[], bool *suppres
   //            Reply is one character without #. Only the slew-error range
   //            is encoded; other errors currently fall back to 0.
   if (command[1] == 'S' && parameter[0] == 0) {
-    D("Dome Goto =");
     CommandError e = request();
-    DL(e);
+    VF("MSG: Dome, goto result = "); VL(e);
     strcpy(reply,"0");
     if (e >= CE_SLEW_ERR_BELOW_HORIZON && e <= CE_SLEW_ERR_UNSPECIFIED) reply[0] = (char)(e - CE_SLEW_ERR_BELOW_HORIZON) + '1';
     if (e == CE_NONE) reply[0] = '0';

@@ -4,6 +4,30 @@ Stop unexpected movement and compare the controller's indications with the
 physical equipment before retrying. Use the matching checks below to identify
 the cause.
 
+## Built-in debug log
+
+To show OCS debug messages on the built-in website, set `DEBUG` to `ON` (or
+`VERBOSE`) and `DEBUG_BUFFER` to `ON` in `Extended.config.h`, then rebuild and
+restart. The Debug log link appears in the top navigation when the built-in
+website is enabled. `DEBUG_BUFFER_LINES` sets the FIFO depth from 1 to 255;
+the web history uses approximately 72 additional bytes per line. The default
+is 16 lines. The log updates while open, and Clear affects only that browser.
+
+Normal debug includes startup messages and subsequent warnings and errors.
+Safety warnings name the inputs responsible; an input can be unsafe
+because its reading is invalid as well as because a threshold was crossed.
+Verbose mode adds routine startup and operational detail. Because startup can
+generate more lines than the FIFO holds before the website is available,
+increase `DEBUG_BUFFER_LINES` if you need a longer startup trace.
+
+The FIFO holds complete lines of up to 63 characters, replaces non-printable
+characters and `#` with `?`, and reports overwritten lines. Its contents and
+the website history are lost on restart. Messages can be lost before a browser
+opens or when output exceeds the polling rate. Debug output written directly to
+`SERIAL_DEBUG` does not appear in the log; `DEBUG PROFILER` remains serial-only.
+The shared buffer assumes cooperative task access and must not be used from
+interrupts or concurrent cores.
+
 ## Connection, clock, and configuration
 
 | Symptom | Check first | Continue with |

@@ -57,4 +57,9 @@ and [Park restoration](../reference/dome-control.md#park-restoration-and-backlas
 For command control, see
 [Commands](../reference/commands.md#dome).
 
+
+If either dome servo powers down after a successful park in the current
+session, Unpark requires a controller reboot. A dome loaded as parked after
+reboot can restore normally. The saved park record is preserved.
+
 [Documentation home](../README.md)

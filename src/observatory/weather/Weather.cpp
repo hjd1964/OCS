@@ -20,8 +20,9 @@ void weatherWrapper() { weather.poll(); }
 void Weather::init() {
   initSkyCalibration();
   // start polling task
-  VF("MSG: Weather, start monitor task (rate 2 sec priority 7)... ");
-  if (tasks.add(2*1000, 0, true, 7, weatherWrapper, "Weathr")) { VLF("success"); } else { VLF("FAILED!"); }
+  if (tasks.add(2*1000, 0, true, 7, weatherWrapper, "Weathr")) {
+    VLF("MSG: Weather, monitor task started (2s)");
+  } else { DLF("ERR: Weather, monitor task failed"); }
 }
 
 void Weather::poll(void) {

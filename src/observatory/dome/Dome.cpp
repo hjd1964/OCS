@@ -25,12 +25,12 @@ void Dome::init() {
   if (!isfinite(settings.backlash.azimuth) || settings.backlash.azimuth < 0.0F || settings.backlash.azimuth > 10.0F) {
     settings.backlash.azimuth = 0.0F;
     initError.value = true;
-    DLF("ERR, Dome.init(): invalid saved azimuth backlash (set to 0 deg)");
+    DLF("ERR: Dome.init(): invalid saved azimuth backlash (set to 0 deg)");
   }
   if (!isfinite(settings.backlash.altitude) || settings.backlash.altitude < 0.0F || settings.backlash.altitude > 10.0F) {
     settings.backlash.altitude = 0.0F;
     initError.value = true;
-    DLF("ERR, Dome.init(): invalid saved altitude backlash (set to 0 deg)");
+    DLF("ERR: Dome, invalid altitude backlash; using 0 deg");
   }
   VLF("MSG: Dome, init (Axis1)");
   if (!axis1.init(&motor1)) { DLF("ERR: Axis1, no motion controller exiting!"); return; }
@@ -65,11 +65,10 @@ void Dome::init() {
   ::park.init();
 
   // start monitor task
-  VF("MSG: Dome, start monitor task (rate 100ms priority 6)... ");
   if (tasks.add(100, 0, true, 6, domeWrapper, "DomeMon")) {
-    VLF("success");
+    VLF("MSG: Dome, monitor task started (100ms)");
     ready = true;
-  } else { VLF("FAILED!"); }
+  } else { DLF("ERR: Dome, monitor task failed"); }
 }
 
 // reset dome at the home position
