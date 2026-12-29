@@ -16,7 +16,7 @@ Open `OCS.ino` in the Arduino IDE and edit [Config.h](../../Config.h). Set
 | OCS V3 or V4 | `OCS3` or `OCS4` |
 | OCS ESP32-S DevKit-C | `OCS_ESP1` |
 | OCS ESP32-S2 DevKitM-1 | `OCS_ESP2` |
-| YD-ESP32-23 ESP32-S3 WROOM-1 board (provisional) | `ESP32_S3_WROOM1` |
+| YD-ESP32-23 ESP32-S3 WROOM-1 board (provisional) | `OCS_ESP3` |
 | WIZnet W5500-EVB-Pico (RP2040) | `W5500_EVB_PICO` |
 
 `OFF` leaves the board unselected. Follow [Pico setup](../hardware/w5500-evb-pico/README.md) if

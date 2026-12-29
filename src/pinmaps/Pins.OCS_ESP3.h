@@ -11,6 +11,13 @@
 // GPIO26-37 are left unused for flash/PSRAM compatibility.
 // GPIO8/9 are reserved for the default I2C SDA/SCL pins.
 
+#ifndef I2C_SDA_PIN
+  #define I2C_SDA_PIN           8
+#endif
+#ifndef I2C_SCL_PIN
+  #define I2C_SCL_PIN           9
+#endif
+
 // Digital outputs for switching relays
 #define RELAY1_PIN              7
 #define RELAY2_PIN              11
@@ -42,5 +49,5 @@
 #define ASENSE6_PIN             10
 
 #else
-#error "ESP32_S3_WROOM1 pinmap requires an ESP32-S3 processor!"
+#error "OCS_ESP3 pinmap requires an ESP32-S3 processor!"
 #endif

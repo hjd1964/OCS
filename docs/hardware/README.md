@@ -12,7 +12,7 @@ to configure the network, clock, equipment panels, and firmware upload.
 | OCS V4, Teensy 3.5, 3.6, or 4.1 | `OCS4` | [OCS4 pinmap](../../src/pinmaps/Pins.OCS4.h) |
 | ESP32-S DevKit-C | `OCS_ESP1` | [ESP32 pinmap](../../src/pinmaps/Pins.OCSE.h) |
 | ESP32-S2 DevKitM-1 | `OCS_ESP2` | [ESP32-S2 pinmap](../../src/pinmaps/Pins.OCSES2.h) |
-| YD-ESP32-23 ESP32-S3 WROOM-1 board (provisional) | `ESP32_S3_WROOM1` | [ESP32-S3 pinmap](../../src/pinmaps/Pins.ESP32S3WROOM1.h) |
+| YD-ESP32-23 ESP32-S3 WROOM-1 board (provisional) | `OCS_ESP3` | [ESP32-S3 pinmap](../../src/pinmaps/Pins.OCS_ESP3.h) |
 | WIZnet W5500-EVB-Pico, RP2040 | `W5500_EVB_PICO` | [Board setup and GPIO table](w5500-evb-pico/README.md) |
 
 The pinmap files identify processor pins and shared connections. Use the actual

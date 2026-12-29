@@ -13,7 +13,7 @@ These files define the mapping from OCS channel assignments to processor pins.
 | [Pins.OCS4.h](Pins.OCS4.h) | OCS4 Teensy connections. |
 | [Pins.OCSE.h](Pins.OCSE.h) | ESP32-S DevKit-C connections. |
 | [Pins.OCSES2.h](Pins.OCSES2.h) | ESP32-S2 DevKitM-1 connections. |
-| [Pins.ESP32S3WROOM1.h](Pins.ESP32S3WROOM1.h) | Provisional YD-ESP32-23 ESP32-S3 WROOM-1 GPIO assignments. |
+| [Pins.OCS_ESP3.h](Pins.OCS_ESP3.h) | Provisional YD-ESP32-23 ESP32-S3 WROOM-1 GPIO assignments. |
 | [Pins.W5500EvbPico.h](Pins.W5500EvbPico.h) | W5500-EVB-Pico GPIO and reserved Ethernet pins. |
 | [Validate.h](Validate.h) | Pinmap-selection validation. |
 
