@@ -19,7 +19,7 @@
 // RP2040 based:
 #define W5500_EVB_PICO              7      // WIZnet W5500-EVB-Pico basic pinmap (8 RELAYS + 4 DIN + 3 AIN)
 // ESP32-S3 based:
-#define OCS_ESP3                    8      // YD-ESP32-23 ESP32-S3 WROOM-1 pinmap (10 RELAYS + 6 DIN + 6 AIN)
+#define OCS_ESP3                    8      // YD-ESP32-23 ESP32-S3 WROOM-1 pinmap (12 RELAYS + 8 DIN + 6 AIN; some shared)
 #define PINMAP_LAST                 8
 
 // TIME LOCATION SOURCE devices supported
