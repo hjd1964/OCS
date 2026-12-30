@@ -16,7 +16,7 @@
         const bool warning = strncmp(pending, "WRN:", 4) == 0;
         const bool error = strncmp(pending, "ERR:", 4) == 0;
         const bool startupMessage = startup && strncmp(pending, "MSG:", 4) == 0;
-        if (!warning && !error && !startupMessage) { length = 0; return 1; }
+        if (startupFilter && !warning && !error && !startupMessage) { length = 0; return 1; }
       #endif
       if (count == DEBUG_BUFFER_LINES) {
         head = (head + 1) % DEBUG_BUFFER_LINES;
@@ -39,7 +39,8 @@
     if (!capacity) return false;
     if (timestamp) *timestamp = 0;
     if (dropped) {
-      snprintf(out, capacity, "WRN: Debug, %lu lines lost", (unsigned long)dropped);
+      if (startupFilter) snprintf(out, capacity, "WRN: Debug, %lu lines lost", (unsigned long)dropped);
+      else snprintf(out, capacity, "[debug: %lu lines lost]", (unsigned long)dropped);
       dropped = 0;
       return true;
     }
