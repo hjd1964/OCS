@@ -81,6 +81,7 @@ void setup() {
   sprintf(ocsVersion, "%d.%02d%s", FirmwareVersionMajor, FirmwareVersionMinor, FirmwareVersionPatch);
 
   #if DEBUG_BUFFER == ON
+    debugBuffer().enableStartupFilter();
     debugBuffer().setClock(debugTimestamp);
   #endif
   
